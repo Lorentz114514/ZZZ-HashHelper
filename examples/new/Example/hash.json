@@ -1,0 +1,11 @@
+[
+  {
+    "component_name": "Body",
+    "position_vb": "aaaaaaaa",
+    "ib": "bbbbbbbb",
+    "object_indexes": [0, 135],
+    "object_index_counts": [135, 90],
+    "object_classifications": ["A", "B"],
+    "texture_hashes": [[["Diffuse", ".dds", "cccccccc"]], []]
+  }
+]

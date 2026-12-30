@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ZZZ 哈希助手</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="topInner">
+    <a href="/" id="brand" aria-label="回到修复页面"><img alt="" width="35" height="35" src="/mark.svg"><span>ZZZ <b>哈希助手</b></span></a>
+    <nav aria-label="主菜单">
+      <button class="nav active" data-view="repair" aria-current="page"><i data-icon="scan"></i>Mod 修复</button>
+      <button class="nav" data-view="library"><i data-icon="database"></i>角色库</button>
+      <button class="nav" data-view="history"><i data-icon="history"></i>备份恢复</button>
+    </nav>
+    <div class="tools"><span id="connection"><span class="dot"></span>本机运行</span>
+      <button id="help" class="flat iconBtn" aria-label="使用说明" title="使用说明"><i data-icon="help"></i></button>
+      <button id="exit" class="flat iconBtn" aria-label="退出工具" title="退出工具"><i data-icon="power"></i></button>
+    </div>
+  </div>
+</header>
+<main>
+  <div id="alert" role="alert" hidden></div>
+  <div id="note" class="notice" hidden></div>
+  <div class="heading">
+    <div><h1 id="title">Mod 修复</h1><p id="subtitle">按角色和部件对照哈希，确认后再写入 INI。</p></div>
+    <div class="catalogStatus" id="catalogStatus">
+      <div id="snapshot"><span id="catalogName">角色资料</span><small id="catalogDate">正在读取…</small></div>
+      <button class="secondary" id="sync"><i data-icon="refresh"></i>同步资料</button>
+    </div>
+  </div>
+
+  <section id="setup" class="panel">
+    <div class="directoryTitle"><label for="root" id="rootLabel">Mods 目录</label><span id="rootHelp">也可选择 XXMI、ZZMI 或单个 Mod 目录</span></div>
+    <div class="pathLine">
+      <div class="field pathInput"><i data-icon="folder"></i><input id="root" autocomplete="off" spellcheck="false" placeholder="选择文件夹或粘贴路径，例如 D:\XXMI\ZZMI\Mods"><button class="flat mini clear" data-clear="root" title="清空路径" aria-label="清空路径" hidden><i data-icon="x"></i></button><button class="browse" data-pick="root">浏览</button></div>
+      <button class="primary" id="scan"><i data-icon="scan"></i>扫描 Mod</button>
+      <button class="primary" id="loadHistory" hidden><i data-icon="history"></i>查看备份</button>
+    </div>
+    <div id="options">
+      <div class="sourceLine">
+        <div class="switches" role="group" aria-label="修复依据">
+          <span class="muted">数据来源</span>
+          <button class="switch active" data-mode="library" aria-pressed="true">角色库</button>
+          <button class="switch" data-mode="local" aria-pressed="false">本地对照</button>
+          <button class="switch" data-mode="reference" aria-pressed="false">参考 Mod</button>
+          <button class="switch" data-mode="frame" aria-pressed="false">帧分析</button>
+          <button class="switch" data-mode="manual" aria-pressed="false">手动映射</button>
+        </div>
+        <label class="checkLabel" id="syncCheck"><input type="checkbox" id="autoSync">扫描前联网同步</label>
+      </div>
+      <div class="extra" id="local" hidden>
+        <p>选同名的角色资料文件夹，或两份 PlayerCharacterData。省略旧版时，使用角色库的历史记录。</p>
+        <div class="settings">
+          <div><label for="old">旧版资料 <small>选填</small></label>
+            <div class="field pathInput"><input id="old" autocomplete="off" spellcheck="false" placeholder="旧版\Anby\hash.json"><button class="browse" data-pick="old">浏览</button></div>
+          </div>
+          <div><label for="new">新版资料</label>
+            <div class="field pathInput"><input id="new" autocomplete="off" spellcheck="false" placeholder="新版\Anby\hash.json"><button class="browse" data-pick="new">浏览</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="extra" id="refPanel" hidden>
+        <label for="reference">已适配新版的参考 Mod 目录</label>
+        <div class="field pathInput"><i data-icon="folder"></i><input id="reference" autocomplete="off" spellcheck="false" placeholder="选择放在待修复目录之外的参考 Mod"><button class="browse" data-pick="reference">浏览</button></div>
+        <p>选择同角色、同服装且已确认可用的 Mod。只读取参考 INI，按标准段名和同部件记录识别缓冲区，所有候选值均需核对。</p>
+      </div>
+      <div class="extra" id="framePanel" hidden>
+        <label for="frame">新版 FrameAnalysis 目录</label>
+        <div class="field pathInput"><i data-icon="folder"></i><input id="frame" autocomplete="off" placeholder="选择已有的单次帧分析目录"><button class="browse" data-pick="frame">浏览</button></div>
+        <p>仅读取已导出的文件名。用同一次绘制中两个以上的已知哈希识别部件，推测 IB、VB1、VB2 的新值。建议使用未被 Mod 替换的记录，所有候选值均需核对。</p>
+      </div>
+      <div class="extra" id="manual" hidden>
+        <div class="rulesHead"><label for="rules">每行填写旧哈希、新哈希，角色和部件选填。用英文逗号分隔。</label><label for="csv" class="link" tabindex="0" id="fileLabel"><i data-icon="upload"></i>导入 CSV</label><input id="csv" type="file" accept=".csv,.txt" hidden></div>
+        <textarea id="rules" spellcheck="false" placeholder="39538886,496a781d,安比,Hair&#10;4f4a54f0,ed9cb852,艾莲,Body"></textarea>
+        <p>手动映射按旧值搜索整个所选目录。角色和部件仅用于标注，所有匹配都需你逐项勾选。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="repair">
+    <div class="notice success" id="success" hidden></div>
+    <div class="panel empty" id="welcome">
+      <div class="gridArt" aria-hidden="true"></div>
+      <svg id="art" viewBox="0 0 220 140" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="shell" x1=".2" x2=".7" y2="1"><stop stop-color="#505756"/><stop offset="1" stop-color="#252827"/></linearGradient>
+          <linearGradient id="folder" x1=".25" y1="0" x2=".7" y2="1"><stop stop-color="#e0ff77"/><stop offset="1" stop-color="#93bc25"/></linearGradient>
+          <linearGradient id="file" x1="0" x2="0" y2="1"><stop stop-color="#eef0e3"/><stop offset="1" stop-color="#81887d"/></linearGradient>
+          <linearGradient id="laser"><stop stop-color="#d2ff50" stop-opacity="0"/><stop offset=".24" stop-color="#efffc7"/><stop offset=".75" stop-color="#efffc7"/><stop offset="1" stop-color="#d2ff50" stop-opacity="0"/></linearGradient>
+        </defs>
+        <ellipse cx="110" cy="123" rx="63" ry="7" fill="#090b0b" opacity=".45"/>
+        <path d="M49 105V41q0-7 8-7h32l11 11h54q7 0 7 8v51z" fill="url(#shell)" stroke="#77807a" stroke-width="1.4"/>
+        <g transform="rotate(-10 108 65)">
+          <rect x="74" y="24" width="73" height="76" rx="7" fill="url(#file)" stroke="#f2f5e5"/>
+          <path d="M86 37h24m-24 8h42m-42 8h32" stroke="#687169" stroke-width="3" stroke-linecap="round"/>
+        </g>
+        <path d="M49 105 62 66q2-5 8-5h97q7 0 5 7l-13 40q-2 6-9 6H56q-10 0-7-9Z" fill="url(#folder)" stroke="#d4ff6c" stroke-width="1.6"/>
+        <path d="M116 73l-13 28m23-28-13 28M103 82h25m-30 10h25" stroke="#2b3618" stroke-width="4.5"/>
+        <path d="M27 48V28h19M171 28h19v20M27 87v20h19m125 0h19V87" stroke="#849083" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M4 67h212" stroke="url(#laser)" stroke-width="2"/>
+        <path d="M4 67h212" stroke="url(#laser)" stroke-width="9" opacity=".1"/>
+        <path d="M176 17h8m-4-4v8M40 77h6m-3-3v6" stroke="#c9f55b" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <h2>等待扫描</h2><p>选择 Mods 目录，先预览需要更新的哈希。</p>
+      <button class="link" id="demo"><i data-icon="play"></i>查看只读示例</button>
+    </div>
+    <div id="result" hidden>
+      <div class="notice" id="demoBanner" hidden><i data-icon="eye"></i><span>当前为只读示例。请使用自己的目录进行实际修复。</span><button class="link" id="leaveDemo">退出示例</button></div>
+      <div id="notices" hidden></div>
+      <div class="resultTitle"><div><h2>扫描结果</h2><span id="total"></span></div><button id="export" class="flat withIcon"><i data-icon="download"></i>导出报告</button></div>
+      <div class="actionBar" id="actions">
+        <div class="selectionInfo"><strong id="selected"></strong><span id="backupHint">写入前自动备份原件</span></div>
+        <div class="selectionActions">
+        <button id="scope" class="link" hidden>只选筛选内可修复项</button>
+        <button id="deselect" class="flat withIcon">清空选择</button>
+        <button id="apply" class="primary" disabled><i data-icon="shield"></i>备份并修复</button>
+        </div>
+      </div>
+      <div class="panel tablePanel">
+        <div class="filters"><div class="statusTabs" id="filters" role="group" aria-label="按状态筛选"></div>
+          <div class="field search"><i data-icon="search"></i><input type="search" id="find" autocomplete="off" placeholder="搜索角色、哈希或文件" aria-label="搜索结果"></div>
+        </div>
+        <div class="tableWrap">
+          <table class="repairs">
+            <thead><tr>
+              <th class="checks"><input type="checkbox" id="all" aria-label="选中当前筛选下的可修复项" title="仅全选当前筛选下的可修复项"></th>
+              <th>角色 / 部件</th><th>原哈希 <span class="arrowText">→</span> 目标哈希</th><th>配置文件</th><th>状态</th><th aria-label="详情"></th>
+            </tr></thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+        <div class="pages" id="pages"></div>
+      </div>
+    </div>
+  </section>
+  <section id="library" hidden>
+    <div class="panel library">
+      <aside>
+        <div class="field search"><i data-icon="search"></i><input type="search" id="catalogQuery" placeholder="角色名或 8 位哈希" aria-label="查询角色或哈希"></div>
+        <div id="profiles"></div>
+      </aside>
+      <div class="resources">
+        <div class="resourceTitle"><div><h2 id="agent"></h2><p id="agentSub"></p></div><label class="checkLabel"><input type="checkbox" id="changed">只看有变化的项目</label></div>
+        <div class="tableWrap">
+          <table><thead><tr><th>部件 / 分组</th><th>资源类型</th><th>当前库值</th><th>历史值</th></tr></thead><tbody id="values"></tbody></table>
+        </div>
+        <p>点击哈希即可复制。历史值仅用于核对，共用资源需要结合具体配置判断。</p>
+      </div>
+    </div>
+  </section>
+  <section id="history" hidden>
+    <div id="historyNote"></div><div id="batches"></div>
+  </section>
+  <footer>
+    <span><i data-icon="shield"></i>仅处理本地 Mod 配置，不读取游戏进程</span>
+    <span id="version">ZZZ 哈希助手</span>
+  </footer>
+</main>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <div class="dialogHead"><h2 id="dialogTitle"></h2><button id="closeDialog" class="flat iconBtn" aria-label="关闭"><i data-icon="x"></i></button></div>
+  <div id="dialogContent"></div>
+  <div class="dialogActions"><button class="secondary" id="cancel">取消</button><button class="primary" id="proceed">确认</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<div class="blocker" hidden id="busy" role="status"><div><i class="spinner" data-icon="loader"></i><span id="busyText">正在处理…</span></div></div>
+<div class="blocker" id="ended" hidden><div><i data-icon="check"></i><span>工具已退出，可以关闭此页面。</span></div></div>
+</body></html>

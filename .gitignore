@@ -1,0 +1,8 @@
+/dist/
+/out/
+*.exe
+*.test
+__pycache__/
+.DS_Store
+DISABLED_ZZZHashBackups/
+*.syso
