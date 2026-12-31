@@ -25,6 +25,7 @@ type localUI struct {
 	root, host, token string
 	mu                sync.Mutex
 	plan              *Plan
+	manager           *managerInfo
 	last              atomic.Int64
 	active            atomic.Int32
 	close             chan struct{}
@@ -133,7 +134,34 @@ type pathRequest struct {
 func (s *localUI) api(r *http.Request) (any, error) {
 	switch r.URL.Path {
 	case "/api/info":
-		return map[string]any{"version": version, "root": s.root, "info": s.db.catalog.Info, "backupName": backupName, "picker": canPick()}, nil
+		root := s.root
+		dir := managerGuess(root)
+		managerFirst := dir != "" && (strings.EqualFold(root, dir) || strings.HasSuffix(strings.ToLower(root), strings.ToLower(managerEXE)))
+		if managerFirst {
+			root = ""
+		}
+		return map[string]any{"version": version, "root": root, "manager": dir, "managerFirst": managerFirst, "info": s.db.catalog.Info, "backupName": backupName, "picker": canPick()}, nil
+	case "/api/d3dx":
+		s.manager = nil
+		v, err := body[pathRequest](r)
+		if err != nil {
+			return nil, err
+		}
+		result, err := inspectManager(v.Root)
+		if err == nil {
+			s.manager = result
+		}
+		return result, err
+	case "/api/slots":
+		v, err := body[struct {
+			ID string `json:"id"`
+		}](r)
+		if err != nil {
+			return nil, err
+		}
+		preview := s.manager
+		s.manager = nil
+		return installSlots(preview, v.ID)
 	case "/api/pick":
 		v, err := body[pathRequest](r)
 		if err != nil {

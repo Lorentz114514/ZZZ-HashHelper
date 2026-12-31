@@ -19,3 +19,9 @@ ZZZ 哈希助手为独立的社区工具，与米哈游、HoYoverse、XXMI 及 Z
 - 帧分析文件名规则参考 [3Dmigoto 的 FrameAnalysis.cpp](https://github.com/bo3b/3Dmigoto/blob/master/DirectX11/FrameAnalysis.cpp)。程序仅识别部分导出命名规则，没有嵌入 3Dmigoto 代码。
 - `examples/Mods`、`examples/Reference` 和 `examples/rules.csv` 使用上述公开资料中的资源编号编写最小示例。`examples/LocalMods` 及其两份配套资料使用虚构的值。
 - Windows 可执行文件的资源由 [go-winres v0.3.3](https://github.com/tc-hib/go-winres/tree/v0.3.3) 生成。构建工具及测试用的 Python、Playwright、Chromium、Wine 均不随程序分发。
+
+## D3dx 角色位
+
+- ZZZSlots 是本项目为 [numlinka/d3dxSkinManage](https://github.com/numlinka/d3dxSkinManage) 编写的独立 GPL-3.0 插件。使用管理器的插件入口、菜单、分类和对象列表接口。包中没有该管理器本体、其他作者的插件、游戏资源或头像。
+- 适配参考 [插件加载方式](https://github.com/numlinka/d3dxSkinManage/blob/36eb3fd7bfe7da0894a1e1a51893817006dba7f4/docs/help/tutorial-plugins.md)、[分类参照](https://github.com/numlinka/d3dxSkinManage/blob/36eb3fd7bfe7da0894a1e1a51893817006dba7f4/docs/help/tutorial-classify.md)、[对象列表](https://github.com/numlinka/d3dxSkinManage/blob/384846440ca7c33c2437b62198e4b1d20cac1158/src/module/_mods_manage.py) 及 [get_ZZZ_images 缩略图目录格式](https://github.com/numlinka/d3dxSkinManage/blob/36eb3fd7bfe7da0894a1e1a51893817006dba7f4/docs/resources/plugins/get_ZZZ_images.md)。
+- 候选名单 agents.json 按上述角色元数据和本项目的中文名称表整理。日期为资料首次记录或本项目补充资料的快照日期。界面截图使用 numlinka 的管理界面组件与虚构的测试数据，未包含用户文件或游戏内容。

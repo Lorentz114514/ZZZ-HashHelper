@@ -43,7 +43,7 @@ func run(args []string, w io.Writer) error {
 		args = []string{"ui"}
 	}
 	if len(args) == 1 {
-		if st, e := os.Stat(args[0]); e == nil && (st.IsDir() || strings.HasSuffix(strings.ToLower(args[0]), "d3dx.ini")) {
+		if st, e := os.Stat(args[0]); e == nil && (st.IsDir() || strings.HasSuffix(strings.ToLower(args[0]), "d3dx.ini") || strings.HasSuffix(strings.ToLower(args[0]), strings.ToLower(managerEXE))) {
 			args = []string{"ui", "-mods", args[0]}
 		}
 	}

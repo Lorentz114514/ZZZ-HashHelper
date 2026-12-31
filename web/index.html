@@ -14,6 +14,7 @@
     <nav aria-label="主菜单">
       <button class="nav active" data-view="repair" aria-current="page"><i data-icon="scan"></i>Mod 修复</button>
       <button class="nav" data-view="library"><i data-icon="database"></i>角色库</button>
+      <button class="nav" data-view="d3dx"><i data-icon="agent"></i>D3dx 角色位</button>
       <button class="nav" data-view="history"><i data-icon="history"></i>备份恢复</button>
     </nav>
     <div class="tools"><span id="connection"><span class="dot"></span>本机运行</span>
@@ -152,11 +153,40 @@
       </div>
     </div>
   </section>
+  <section id="d3dx" hidden>
+    <div class="panel managerPanel">
+      <div class="directoryTitle"><label for="managerPath">D3dx 管理器目录</label><span>numlinka / d3dxSkinManage</span></div>
+      <div class="pathLine">
+        <div class="field pathInput"><i data-icon="folder"></i><input autocomplete="off" spellcheck="false" id="managerPath" placeholder="选择 d3dxSkinManage.exe 所在文件夹"><button class="browse" data-pick="managerPath">浏览</button></div>
+        <button class="primary" id="detectSlots"><i data-icon="scan"></i>检测管理器</button>
+      </div>
+      <div id="slotResult" hidden>
+        <div><h3 id="managerState"></h3><p id="profileList"></p></div>
+        <button class="primary" id="installSlots"><i data-icon="download"></i>安装插件</button>
+      </div>
+      <p id="managerHelp">也可选择管理器下的 home、用户文件夹或 work\Mods。程序会向上查找安装位置。</p>
+    </div>
+    <div class="slotGuide">
+      <div class="panel steps">
+        <h2>安装后，在 D3dx 内创建</h2>
+        <ol>
+          <li><strong>登录绝区零用户</strong><p>重新打开 D3dx，在「Mods 管理」里找到左侧分类。插件只处理当前用户。</p></li>
+          <li><strong>右键分类 → 新建角色位…</strong><p>双击候选角色加入清单，或每行输入一个新名称。已有的空参照也可直接显示。</p></li>
+          <li><strong>选中角色，拖入 Mod</strong><p>确认后会选中首个新对象。导入时核对对象名称。需要撤销时，右键原分类选择「撤销上次建位」。</p></li>
+        </ol>
+      </div>
+      <div class="panel slotExample">
+        <h3>空位示例 <small>仅演示</small></h3>
+        <div class="slotSample"><div><small>分类</small><strong>代理人·成女</strong><span>绳匠</span></div><div><small>对象</small><span>席德　[5/8]</span><strong>新角色　[0/0]</strong></div></div>
+        <p>空位可以在导入前显示。插件不会生成假 Mod、下载头像或修改启用状态。</p>
+      </div>
+    </div>
+  </section>
   <section id="history" hidden>
     <div id="historyNote"></div><div id="batches"></div>
   </section>
   <footer>
-    <span><i data-icon="shield"></i>仅处理本地 Mod 配置，不读取游戏进程</span>
+    <span><i data-icon="shield"></i>仅处理本地文件，不读取游戏进程</span>
     <span id="version">ZZZ 哈希助手</span>
   </footer>
 </main>

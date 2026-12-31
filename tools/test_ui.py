@@ -193,6 +193,35 @@ def test(url, tmp):
                     shot(which+str(width))
                 if which=="demo":
                     click("#leaveDemo")
+        click('[data-view="d3dx"]')
+        manager = temp / "d3dxSkinManage"
+        (manager / "home/绝区零/classification").mkdir(parents=True)
+        (manager / "home/绝区零/work/Mods").mkdir(parents=True)
+        (manager / "d3dxSkinManage.exe").write_bytes(b"fixture")
+        page.set_viewport_size({"width": 1360, "height": 900})
+        shot("manager")
+        click('[data-view="repair"]')
+        page.fill("#root", app_path(manager / "home/绝区零/work/Mods"))
+        click('[data-view="d3dx"]')
+        expect(loc("#managerPath")).to_have_value(app_path(manager))
+        expect(loc("#profileList")).to_contain_text("绝区零")
+        assert not (manager / "plugins").exists()
+        click("#installSlots")
+        click("#cancel")
+        assert not (manager / "plugins").exists()
+        click("#installSlots")
+        click("#proceed")
+        expect(loc("#managerState")).to_have_text("已安装 ZZZSlots")
+        plugin = manager / "plugins/ZZZSlots"
+        for f in ["description.txt", "main.py", "agents.json"]:
+            assert (plugin/f).read_bytes() == (PROJECT/"plugins/ZZZSlots"/f).read_bytes()
+        (plugin/"main.py").write_bytes(b"custom")
+        click("#detectSlots")
+        expect(loc("#managerState")).to_contain_text("已有其他版本")
+        expect(loc("#installSlots")).to_be_hidden()
+        for width in [320, 390, 840, 900, 1024, 1100]:
+            page.set_viewport_size({"width":width,"height":820})
+            assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth"), width
         click("#help")
         expect(loc("#dialogTitle")).to_contain_text("使用说明")
         click("#proceed")
@@ -201,7 +230,7 @@ def test(url, tmp):
         expect(loc("#ended")).to_be_visible()
         browser.close()
     assert not errors, errors
-    print("UI OK: demo, table, filters, review gate, JSON export, write, history, undo, library, local comparison, reference Mod, FrameAnalysis, CSV, viewport checks, exit")
+    print("UI OK: demo, table, filters, review gate, JSON export, write, history, undo, library, local comparison, reference Mod, FrameAnalysis, CSV, D3dx detection and installation, viewport checks, exit")
 
 
 if __name__ == "__main__":

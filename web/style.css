@@ -384,3 +384,28 @@ dialog::backdrop,.blocker{background:#07080ab3;backdrop-filter:blur(4px)}
   .resources td .hash{padding-inline:0}
   .resources td.noRows{grid-column:1/-1}
 }
+
+/* D3dx plugin installation and usage */
+.managerPanel,.steps,.slotExample{padding:24px 26px}
+#managerHelp,#slotResult p,.slotExample p,.steps p{font-size:13px;line-height:1.75}
+#managerHelp{margin-top:12px}
+#slotResult{border-top:1px solid var(--border);margin-top:20px;padding-top:17px;display:flex;justify-content:space-between;align-items:center;gap:14px;overflow-wrap:anywhere}
+#slotResult p{margin-top:5px}
+#installSlots{flex:none;min-width:141px}
+.slotGuide{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;margin-top:19px}
+.steps ol{margin:18px 0 0;padding:0;list-style:none;counter-reset:steps}
+.steps li{counter-increment:steps;position:relative;padding-left:39px}
+.steps li+li{margin-top:21px}
+.steps li:before{content:counter(steps);position:absolute;left:0;top:1px;width:25px;height:25px;display:grid;place-items:center;border:1px solid #454e2e;background:#2a311d;color:var(--accent);border-radius:50%;font-size:12px}
+.steps p{margin-top:4px}
+.slotExample h3{display:flex;justify-content:space-between;align-items:center}
+.slotSample{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border);background:var(--input);margin:20px 0;border-radius:10px}
+.slotSample div{display:grid;gap:6px;padding:16px 10px;color:var(--sub);font-size:13px}
+.slotSample div+div{border-left:1px solid var(--border)}
+.slotSample small,.slotSample span,.slotSample strong{padding:7px 10px}
+.slotSample strong{color:var(--accent);background:#d2fa5812;border-radius:5px}
+#refPanel .pathInput{margin:7px 0 9px}
+@media(max-width:1030px){#connection{display:none}.nav{padding-inline:10px}.slotGuide{grid-template-columns:1fr 1fr}}
+@media(max-width:820px){.slotGuide{grid-template-columns:1fr}.managerPanel,.slotExample,.steps{padding:18px}}
+@media(max-width:650px){nav{gap:0}.nav{padding-inline:5px}.nav [data-icon]{display:none}#slotResult{flex-direction:column;align-items:stretch}}
+@media(max-width:380px){.nav{font-size:12px;padding-inline:2px}.slotSample div{padding:8px 4px;font-size:12px}}

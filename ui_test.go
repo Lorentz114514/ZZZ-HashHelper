@@ -86,6 +86,15 @@ func TestLoopbackUI(t *testing.T) {
 	post("info", nil, 409)
 	app.mu.Unlock()
 	post("bogus", nil, 400)
+	dir := newManager(t)
+	post("slots", map[string]string{"id": "fake"}, 400)
+	var installInfo managerInfo
+	if e := json.Unmarshal(post("d3dx", pathRequest{Root: dir}, 200), &installInfo); e != nil || installInfo.ID == "" {
+		t.Fatal(e)
+	}
+	post("slots", map[string]string{"id": installInfo.ID, "root": "elsewhere"}, 400)
+	post("slots", map[string]string{"id": installInfo.ID}, 200)
+	post("slots", map[string]string{"id": installInfo.ID}, 400)
 	post("exit", nil, 200)
 	select {
 	case <-app.close:

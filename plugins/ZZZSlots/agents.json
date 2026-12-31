@@ -1,0 +1,354 @@
+{
+  "agents": [
+    {
+      "id": "Alice",
+      "name": "爱丽丝",
+      "date": "2025-08-09"
+    },
+    {
+      "id": "Anby",
+      "name": "安比",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Anton",
+      "name": "安东",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Aria",
+      "name": "爱芮",
+      "date": "2026-03-19"
+    },
+    {
+      "id": "Astra",
+      "name": "耀嘉音",
+      "date": "2025-01-22"
+    },
+    {
+      "id": "Banyue",
+      "name": "盘岳",
+      "date": "2025-12-21"
+    },
+    {
+      "id": "Belle",
+      "name": "铃",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Ben",
+      "name": "本",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Billy",
+      "name": "比利",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "BillyStarlight",
+      "name": "星徽·比利",
+      "date": "2026-06-19"
+    },
+    {
+      "id": "Burnice",
+      "name": "柏妮思",
+      "date": "2024-10-18"
+    },
+    {
+      "id": "Caesar",
+      "name": "凯撒",
+      "date": "2024-09-25"
+    },
+    {
+      "id": "Cissia",
+      "name": "希希芙",
+      "date": "2026-05-07"
+    },
+    {
+      "id": "Claret",
+      "name": "克拉蕾",
+      "date": "2026-09-09"
+    },
+    {
+      "id": "Corin",
+      "name": "可琳",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Dialyn",
+      "name": "琉音",
+      "date": "2025-11-29"
+    },
+    {
+      "id": "Ellen",
+      "name": "艾莲",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Evelyn",
+      "name": "伊芙琳",
+      "date": "2025-02-12"
+    },
+    {
+      "id": "Grace",
+      "name": "格莉丝",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Harumasa",
+      "name": "浅羽悠真",
+      "date": "2024-08-05"
+    },
+    {
+      "id": "Hugo",
+      "name": "雨果",
+      "date": "2025-06-05"
+    },
+    {
+      "id": "Jane",
+      "name": "简",
+      "date": "2024-08-21"
+    },
+    {
+      "id": "JuFufu",
+      "name": "橘福福",
+      "date": "2025-07-01"
+    },
+    {
+      "id": "Koleda",
+      "name": "珂蕾妲",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Lighter",
+      "name": "莱特",
+      "date": "2024-12-18"
+    },
+    {
+      "id": "Lucia",
+      "name": "卢西娅",
+      "date": "2025-10-15"
+    },
+    {
+      "id": "Lucy",
+      "name": "露西",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Lycaon",
+      "name": "莱卡恩",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Manato",
+      "name": "狛野真斗",
+      "date": "2025-10-15"
+    },
+    {
+      "id": "Miyabi",
+      "name": "星见雅",
+      "date": "2024-12-18"
+    },
+    {
+      "id": "NangongYu",
+      "name": "南宫羽",
+      "date": "2026-03-25"
+    },
+    {
+      "id": "Nekomata",
+      "name": "猫又",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Nicole",
+      "name": "妮可",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Norma",
+      "name": "诺姆",
+      "date": "2026-07-13"
+    },
+    {
+      "id": "Orphie",
+      "name": "奥菲丝",
+      "date": "2025-10-02"
+    },
+    {
+      "id": "PanYinhu",
+      "name": "潘引壶",
+      "date": "2025-06-07"
+    },
+    {
+      "id": "Phoenix",
+      "name": "菲欧妮",
+      "date": "2026-11-05"
+    },
+    {
+      "id": "Piper",
+      "name": "派派",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Promeia",
+      "name": "普罗米娅",
+      "date": "2026-05-07"
+    },
+    {
+      "id": "Pulchra",
+      "name": "波可娜",
+      "date": "2025-03-12"
+    },
+    {
+      "id": "Pyrois",
+      "name": "佩洛伊斯",
+      "date": "2026-06-19"
+    },
+    {
+      "id": "Qingyi",
+      "name": "青衣",
+      "date": "2024-08-07"
+    },
+    {
+      "id": "Remielle",
+      "name": "蕾米埃尔",
+      "date": "2026-08-02"
+    },
+    {
+      "id": "Rina",
+      "name": "丽娜",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Roxy",
+      "name": "洛克茜",
+      "date": "2026-11-05"
+    },
+    {
+      "id": "Seed",
+      "name": "席德",
+      "date": "2025-09-08"
+    },
+    {
+      "id": "Seth",
+      "name": "赛斯",
+      "date": "2024-08-21"
+    },
+    {
+      "id": "Sigrid",
+      "name": "希格莉德",
+      "date": "2026-08-02"
+    },
+    {
+      "id": "Soldier0",
+      "name": "零号·安比",
+      "date": "2025-03-12"
+    },
+    {
+      "id": "Soldier11",
+      "name": "11号",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Soukaku",
+      "name": "苍角",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Sunna",
+      "name": "千夏",
+      "date": "2026-03-19"
+    },
+    {
+      "id": "Trigger",
+      "name": "扳机",
+      "date": "2025-04-03"
+    },
+    {
+      "id": "Velina",
+      "name": "维琳娜",
+      "date": "2026-06-19"
+    },
+    {
+      "id": "Vivian",
+      "name": "薇薇安",
+      "date": "2025-06-05"
+    },
+    {
+      "id": "Wise",
+      "name": "哲",
+      "date": "2024-07-15"
+    },
+    {
+      "id": "Yanagi",
+      "name": "月城柳",
+      "date": "2024-11-07"
+    },
+    {
+      "id": "YeShunguang",
+      "name": "叶瞬光",
+      "date": "2026-03-19"
+    },
+    {
+      "id": "Yidhari",
+      "name": "伊德海莉",
+      "date": "2025-11-29"
+    },
+    {
+      "id": "Yixuan",
+      "name": "仪玄",
+      "date": "2025-06-07"
+    },
+    {
+      "id": "Yuzuha",
+      "name": "柚叶",
+      "date": "2025-08-02"
+    },
+    {
+      "id": "Zhao",
+      "name": "照",
+      "date": "2026-03-19"
+    },
+    {
+      "id": "ZhuYuan",
+      "name": "朱鸢",
+      "date": "2024-07-23"
+    }
+  ],
+  "outfits": [
+    "AliceSummer",
+    "AriaDiscordant",
+    "AriaKfc",
+    "AriaRobot",
+    "AriaRobotDiscordant",
+    "AstraChandelier",
+    "BelleBrilliance",
+    "BelleSummer",
+    "BelleSunlight",
+    "EllenCampus",
+    "JaneSummer",
+    "LucySummer",
+    "ManatoWhite",
+    "MiyabiBlossom",
+    "NangongYuKfc",
+    "NangongYuRapsody",
+    "NicoleCutie",
+    "PanYinhuJewel",
+    "PhoenixDaydream",
+    "PhoenixIllness",
+    "RemielleMoonlight",
+    "RemielleSummer",
+    "SigridSummer",
+    "SunnaKfc",
+    "SunnaMaid",
+    "VelinaLeisure",
+    "VivianSummer",
+    "WiseCrane",
+    "WiseSkies",
+    "WiseSummer",
+    "YeShunguangDawnlight",
+    "YixuanTrailsOfInk",
+    "YuzuhaSummer"
+  ]
+}

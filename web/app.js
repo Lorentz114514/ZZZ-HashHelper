@@ -6,6 +6,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, ch => ({
 })[ch]);
 const number = n => Number(n).toLocaleString('zh-CN');
 const paths = {
+  agent:'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M19 7v6M16 10h6',
   scan:'M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M3 12h18M8 8h8M8 16h8',
   database:'M4 6a8 3.3 0 1 0 16 0 8 3.3 0 0 0-16 0v12a8 3.3 0 0 0 16 0V6M4 12a8 3.3 0 0 0 16 0',
   history:'M3 5v5h5M3.3 10a9 9 0 1 1 1.5 7.5M12 7v5l3 2',
@@ -114,6 +115,7 @@ function showInfo(info){
 const headings={
   repair:['Mod 修复','按角色和部件对照哈希，确认后再写入 INI。'],
   library:['角色库','查询角色、服装和历史哈希。资料来自 ZZMI 社区仓库。'],
+  d3dx:['D3dx 角色位','安装 ZZZSlots 插件，在管理器里为新角色预留 Mod 位置。'],
   history:['备份恢复','选择修复时使用的目录，查看该位置保存的备份。']
 };
 function switchView(key){
@@ -127,8 +129,15 @@ function switchView(key){
   });
   for(const n of Object.keys(headings))$(n).hidden=key!==n;
   $('title').textContent=headings[key][0];$('subtitle').textContent=headings[key][1];
-  $('setup').hidden=key==='library';
-  $('catalogStatus').hidden=key==='history';
+  $('setup').hidden=key==='library'||key==='d3dx';
+  $('catalogStatus').hidden=key==='history'||key==='d3dx';
+  if(key==='d3dx'&&!state.manager){
+    const mods=$('root').value.trim();
+    if(!$('managerPath').value&&/[\\/]home[\\/][^\\/]+[\\/]work[\\/]Mods(?:[\\/]|$)/i.test(mods)){
+      $('managerPath').value=mods;
+    }
+    if($('managerPath').value)detectSlots();
+  }
   $('loadHistory').hidden=key!=='history';
   $('scan').hidden=$('options').hidden=key!=='repair';
   if(key==='library')loadLibrary();
@@ -172,7 +181,11 @@ $$('[data-clear]').forEach(b=>{b.onclick=()=>{$(b.dataset.clear).value='';pathCh
 $$('[data-pick]').forEach(b=>{b.onclick=()=>task('请在系统窗口选择文件夹…',async()=>{
   const input=$(b.dataset.pick);
   const value=await api('pick',{root:input.value});
-  if(value){input.value=value;pathChange();}
+  if(value){
+    input.value=value;
+    if(input.id==='managerPath'){clearManager();await inspectSlots();}
+    else pathChange();
+  }
 });});
 $('fileLabel').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('csv').click();}};
 $('csv').onchange=()=>task('正在读取对照表…',async()=>{
@@ -446,12 +459,57 @@ $('batches').onclick=e=>{
       resetPlan();await renderHistory();toast('已恢复 '+restored.files+' 个文件');
     }));
 };
+function clearManager(){
+  state.manager=null;
+  $('slotResult').hidden=true;
+  $('alert').hidden=true;
+  $('managerHelp').textContent='可选择 d3dxSkinManage.exe 所在文件夹，或管理器下的 home、用户文件夹、work\\Mods。';
+}
+function showManager(m){
+  state.manager=m;
+  $('managerPath').value=m.root;
+  $('slotResult').hidden=false;
+  $('profileList').textContent='发现用户 · '+m.users.join('、');
+  $('installSlots').hidden=m.status!=='ready';
+  const statuses={
+    ready:['已识别管理器目录','安装前请退出 D3dx。仅在 plugins 下新增 ZZZSlots，不会改动现有插件和账号。'],
+    installed:['已安装 ZZZSlots','重新打开 D3dx，在左侧分类上右键选择「新建角色位…」。'],
+    conflict:['已有其他版本或自定义文件','没有覆盖任何文件。如需换版，退出 D3dx，把原 plugins\\ZZZSlots 文件夹移到 plugins 外备份后重新检测。']
+  };
+  [$('managerState').textContent,$('managerHelp').textContent]=statuses[m.status];
+}
+async function inspectSlots(){
+  clearManager();
+  const root=$('managerPath').value.trim();
+  if(!root)throw new Error('请先选择包含 d3dxSkinManage.exe 的文件夹。');
+  showManager(await api('d3dx',{root}));
+}
+function detectSlots(){task('正在识别管理器…',inspectSlots);}
+$('managerPath').oninput=clearManager;
+$('managerPath').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)detectSlots();};
+$('detectSlots').onclick=detectSlots;
+$('installSlots').onclick=()=>{
+  const m=state.manager;
+  if(!m||!m.id||m.status!=='ready')return;
+  modal('安装 ZZZSlots 插件？',
+    '<p>请先退出 D3dx。下次打开管理器时，它会通过原生插件接口加载本地 Python 插件。</p>'+
+    '<div class="dialogBox"><strong>'+esc(m.root)+'\\plugins\\ZZZSlots</strong></div>'+
+    '<p>安装时不写入用户配置。建位时才会备份并更新所选用户的分类。</p>',
+    '确认安装',()=>task('正在校验并安装插件…',async()=>{
+      clearManager();
+      showManager(await api('slots',{id:m.id}));
+      toast('已安装插件，请重新打开 D3dx');
+    }));
+};
+
 async function start(){
   try{
     state.config=await api('info');showInfo(state.config.info);
     $('version').textContent='ZZZ HashHelper  /  v'+state.config.version;
     $('root').value=state.config.root||'';
+    $('managerPath').value=state.config.manager||'';
     pathChange();
+    if(state.config.managerFirst)switchView('d3dx');
     if(!state.config.picker)$$('[data-pick]').forEach(b=>{b.hidden=true;});
     setInterval(async()=>{
       if(state.ended)return;
