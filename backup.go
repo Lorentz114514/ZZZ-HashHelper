@@ -144,18 +144,38 @@ func runSwaps(steps []swap, write func(swap) error, finish func() error) error {
 	return fmt.Errorf("操作未完成，本次已写入的修改已回退 · %w", err)
 }
 
-func begin(root *os.Root, create bool) (*os.File, error) {
+func backupDir(dir string) string {
+	if workMods(dir) {
+		return workBackup
+	}
+	return backupName
+}
+
+func batchDir(root *os.Root, id string) string {
+	name := backupDir(root.Name())
+	if name == workBackup && batchRE.MatchString(id) {
+		// v1.1 wrote to the generic directory. Keep those batches recoverable.
+		if _, e := checked(root, workBackup+"/"+id); os.IsNotExist(e) {
+			if st, e := checked(root, backupName+"/"+id); e == nil && st.IsDir() {
+				return backupName
+			}
+		}
+	}
+	return name
+}
+
+func begin(root *os.Root, create bool, name string) (*os.File, error) {
 	if create {
-		if err := root.Mkdir(backupName, 0700); err != nil && !os.IsExist(err) {
+		if err := root.Mkdir(name, 0700); err != nil && !os.IsExist(err) {
 			return nil, err
 		}
 	}
-	if st, err := checked(root, backupName); err != nil {
+	if st, err := checked(root, name); err != nil {
 		return nil, err
 	} else if !st.IsDir() {
 		return nil, errors.New("备份路径不是目录")
 	}
-	lock := backupName + "/session.lock"
+	lock := name + "/session.lock"
 	if st, err := checked(root, lock); err != nil && !os.IsNotExist(err) {
 		return nil, err
 	} else if err == nil && !st.Mode().IsRegular() {
@@ -171,10 +191,12 @@ func begin(root *os.Root, create bool) (*os.File, error) {
 	}
 	return f, nil
 }
-func folder(id string) string            { return backupName + "/" + id }
-func backupFile(id string, i int) string { return fmt.Sprintf("%s/%06d.bak", folder(id), i+1) }
+func folder(root *os.Root, id string) string { return batchDir(root, id) + "/" + id }
+func backupFile(root *os.Root, id string, i int) string {
+	return fmt.Sprintf("%s/%06d.bak", folder(root, id), i+1)
+}
 func markBatch(root *os.Root, id, marker string) error {
-	return putFile(root, folder(id)+"/"+marker, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0600, false)
+	return putFile(root, folder(root, id)+"/"+marker, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0600, false)
 }
 
 func apply(p *Plan, ids []int, reviewed bool) (Batch, error) {
@@ -191,7 +213,7 @@ func apply(p *Plan, ids []int, reviewed bool) (Batch, error) {
 	if st, err := root.Stat("."); err != nil || !os.SameFile(st, p.rootInfo) {
 		return zero, errors.New("目录已发生变化，请重新扫描")
 	}
-	lock, err := begin(root, true)
+	lock, err := begin(root, true, backupDir(root.Name()))
 	if err != nil {
 		return zero, err
 	}
@@ -237,11 +259,11 @@ func apply(p *Plan, ids []int, reviewed bool) (Batch, error) {
 	if len(b) > maxManifest {
 		return zero, errors.New("备份清单过大，请分批修复")
 	}
-	if err := root.Mkdir(filepath.FromSlash(folder(id)), 0700); err != nil {
+	if err := root.Mkdir(filepath.FromSlash(folder(root, id)), 0700); err != nil {
 		return zero, err
 	}
 	for i, s := range steps {
-		file := backupFile(id, i)
+		file := backupFile(root, id, i)
 		if err := putFile(root, file, s.old, 0600, false); err != nil {
 			return zero, fmt.Errorf("无法备份 %s · %w", s.rel, err)
 		}
@@ -250,7 +272,7 @@ func apply(p *Plan, ids []int, reviewed bool) (Batch, error) {
 			return zero, fmt.Errorf("备份校验失败 %s，未写入 Mod", s.rel)
 		}
 	}
-	if err := putFile(root, folder(id)+"/manifest.json", b, 0600, false); err != nil {
+	if err := putFile(root, folder(root, id)+"/manifest.json", b, 0600, false); err != nil {
 		return zero, err
 	}
 	if _, err := loadManifest(root, id); err != nil {
@@ -268,7 +290,7 @@ func loadManifest(root *os.Root, id string) (*manifest, error) {
 	if !batchRE.MatchString(id) {
 		return nil, errors.New("无效的备份编号")
 	}
-	b, _, err := readAt(root, folder(id)+"/manifest.json", maxManifest)
+	b, _, err := readAt(root, folder(root, id)+"/manifest.json", maxManifest)
 	if err != nil {
 		return nil, err
 	}
@@ -294,7 +316,7 @@ func loadManifest(root *os.Root, id string) (*manifest, error) {
 	}
 	m.State = "pending"
 	for _, marker := range []string{"APPLIED", "RESTORED"} {
-		if st, e := checked(root, folder(id)+"/"+marker); e == nil && st.Mode().IsRegular() {
+		if st, e := checked(root, folder(root, id)+"/"+marker); e == nil && st.Mode().IsRegular() {
 			m.State = strings.ToLower(marker)
 		} else if e != nil && !os.IsNotExist(e) {
 			return nil, e
@@ -361,7 +383,7 @@ func restore(dir, id string) (Batch, error) {
 		return zero, err
 	}
 	defer root.Close()
-	lock, err := begin(root, false)
+	lock, err := begin(root, false, batchDir(root, id))
 	if err != nil {
 		return zero, err
 	}
@@ -376,7 +398,7 @@ func restore(dir, id string) (Batch, error) {
 	var steps []swap
 	total := 0
 	for i, e := range m.Entries {
-		orig, _, err := readAt(root, backupFile(id, i), maxINI)
+		orig, _, err := readAt(root, backupFile(root, id, i), maxINI)
 		if err != nil {
 			return zero, err
 		}
@@ -429,27 +451,33 @@ func listBatches(dir string) (History, error) {
 		return result, err
 	}
 	defer root.Close()
-	if _, err := checked(root, backupName); os.IsNotExist(err) {
-		return result, nil
-	} else if err != nil {
-		return result, err
+	names := []string{backupDir(base)}
+	if names[0] != backupName {
+		names = append(names, backupName)
 	}
-	dirs, err := fs.ReadDir(root.FS(), backupName)
-	if err != nil {
-		return result, err
-	}
-	for _, d := range dirs {
-		if !d.IsDir() || !batchRE.MatchString(d.Name()) {
+	for _, name := range names {
+		if _, err := checked(root, name); os.IsNotExist(err) {
 			continue
+		} else if err != nil {
+			return result, err
 		}
-		m, err := loadManifest(root, d.Name())
+		dirs, err := fs.ReadDir(root.FS(), name)
 		if err != nil {
-			if len(result.Notices) < 30 {
-				result.Notices = append(result.Notices, d.Name()+" 清单不可用 · "+err.Error())
-			}
-			continue
+			return result, err
 		}
-		result.Items = append(result.Items, m.Batch)
+		for _, d := range dirs {
+			if !d.IsDir() || !batchRE.MatchString(d.Name()) || batchDir(root, d.Name()) != name {
+				continue
+			}
+			m, err := loadManifest(root, d.Name())
+			if err != nil {
+				if len(result.Notices) < 30 {
+					result.Notices = append(result.Notices, d.Name()+" 清单不可用 · "+err.Error())
+				}
+				continue
+			}
+			result.Items = append(result.Items, m.Batch)
+		}
 	}
 	slices.SortFunc(result.Items, func(a, b Batch) int { return b.Created.Compare(a.Created) })
 	return result, nil

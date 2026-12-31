@@ -1,17 +1,20 @@
-"""ZZZ HashHelper for numlinka/d3dxSkinManage. GPL-3.0-only.
+"""ZZZSlots for numlinka/d3dxSkinManage. GPL-3.0-only.
 
-Loaded via the host's plugins/<name>/main.py interface. No third-party imports,
-network requests, shell commands, Mod indexes or game resources are required.
+The live roster is a view over the original manager. Automatic slots don't
+write classifications or indexes. Keep the v1.1 pin and undo file formats.
 """
 import fnmatch
 import hashlib
 import json
 import os
+import re
 import stat
+import threading
+import time
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 TITLE = "绝区零 · 角色位"
 STATE = "ZZZHashHelper"
 MAX = 1024 * 1024
@@ -70,21 +73,6 @@ def valid(name):
             and name not in (".", "..", "--X--", "未分类")
             and not name.endswith(".") and name.isprintable()
             and not any(ch in name for ch in '<>:/\\|?*[]"{}'))
-
-
-def clean_list(names):
-    result, seen = [], set()
-    for name in names:
-        name = name.strip()
-        if not name or name.casefold() in seen:
-            continue
-        if not valid(name):
-            raise ValueError("名称无效或含通配符，请检查「" + name[:80] + "」")
-        result.append(name)
-        seen.add(name.casefold())
-    if not 0 < len(result) <= 100:
-        raise ValueError("每次可创建 1 至 100 个角色位，每行一个名称")
-    return result
 
 
 def references(data):
@@ -159,97 +147,16 @@ def with_empty(manager, original, category):
         return actual
 
 
-def portraits(folder):
-    """Check only known local avatar folders. Do not follow arbitrary INI paths."""
-    local = join(os.path.dirname(folder), "thumbnail")
-    base = os.path.dirname(os.path.dirname(os.path.dirname(folder)))
-    paths = [(os.path.dirname(folder), ("thumbnail", "头像"))]
-    try:
-        plain(local, True)
-        rules = read_bytes(join(local, "_redirection.ini")).decode("utf-8-sig")
-        for line in rules.splitlines():
-            line = line.strip().replace("\\", "/")
-            if not line.startswith("[*] "):
-                continue
-            path = line[4:].strip().split("/")
-            # get_ZZZ_images v1.0.5 can use the manager's shared thumbnail store.
-            if (len(path) == 8 and path[:5] == ["..", "..", "..", "resources", "thumbnail"]
-                    and path[-2:] == ["头像", "*"] and valid(path[5]) and len(paths) < 16):
-                paths.append((base, tuple(path[3:-1])))
-    except (ValueError, OSError):
-        pass
-    names = set()
-    for parent, parts in paths:
-        try:
-            plain(parent, True)
-            for component in parts:
-                parent = join(parent, component)
-                plain(parent, True)
-            with os.scandir(parent) as files:
-                for idx, f in enumerate(files):
-                    if idx >= 3000:
-                        break
-                    name, ext = os.path.splitext(f.name)
-                    if (ext.lower() in (".jpg", ".jpeg", ".png") and valid(name)
-                            and not name.startswith((".", "_")) and f.is_file(follow_symlinks=False)):
-                        names.add(name)
-        except (ValueError, OSError):
-            continue
-    return sorted(names)
-
-
-def candidates():
-    """Use bundled aliases and optional local sync metadata, never call GitHub."""
-    path = join(os.path.dirname(os.path.abspath(__file__)), "agents.json")
-    records = json.loads(read_bytes(path))
-    known = {row["id"].casefold() for row in records["agents"]}
-    known.update(key.casefold() for key in records["outfits"])
-    result = [(r["date"], r["name"], r["id"]) for r in records["agents"]]
-    config = os.getenv("APPDATA")
-    if config:
-        try:
-            raw = read_bytes(join(config, STATE, "catalog-v1.json"), 32 * MAX)
-            data = json.loads(raw)
-            library = data["Library"]
-            # Go serializes this envelope with a compact raw JSON value last.
-            payload = raw.partition(b',"Library":')[2][:-1]
-            if (not payload or digest(payload) != data["SHA256"] or library["schema"] != 1
-                    or json.loads(payload) != library):
-                raise ValueError("bad cache")
-            for key, versions in library["agents"].items():
-                if (valid(key) and key.casefold() not in known and versions
-                        and not versions[-1].get("deleted")
-                        and isinstance(versions[0]["date"], str)):
-                    result.append((versions[0]["date"], key, key))
-        except (OSError, KeyError, TypeError, AttributeError, IndexError, ValueError):
-            pass
-    return sorted(result, key=lambda r: r[0], reverse=True)
-
-
-class Slots:
-    def __init__(self, manager, category):
-        self.manager = manager
-        self.category = category
+# Only the old release wrote user classifications. Undo remains available
+# for that release, with its original backup and stale-data checks.
+class Legacy:
+    def __init__(self, manager, category, refs):
+        self.manager, self.category, self.refs = manager, category, refs
         self.folder = profile()
         self.config, self.root, self.path = location(self.folder, category)
         self.groups = self.snapshot()
-        if category not in self.groups:
-            raise ValueError("分类不存在，请先在 D3dx 中添加分类")
         self.before = self.groups[category]
         self.raw, self.state = read_state(self.path, category)
-        self.refs = references(self.before)
-        self.patterns = [(g, pattern.casefold()) for g, raw in self.groups.items()
-                         if g != category for pattern in references(raw)
-                         if any(ch in pattern for ch in "*?[")]
-        self.profile_name = os.path.basename(os.path.dirname(self.folder))
-        self.used = {}
-        self.live = {}
-        for group, raw in self.groups.items():
-            for name in references(raw):
-                self.used.setdefault(name.casefold(), set()).add(group)
-        for group in self.manager.get_class_list():
-            for name in self.manager.get_object_list(group):
-                self.live.setdefault(name.casefold(), set()).add(group)
 
     def snapshot(self):
         groups = {}
@@ -258,69 +165,9 @@ class Slots:
                 continue
             path = location(self.folder, group)[0]
             groups[group] = read_bytes(path)
-            if references(groups[group]) != self.manager.get_reference_object_list(group):
+            if references(groups[group]) != self.refs(group):
                 raise ValueError("分类已在外部变更，请先在 D3dx 中刷新或重新登录")
         return groups
-
-    def options(self):
-        # A hidden entry in this category is a better match than a catalog
-        # alias. Other categories, the global pool and outfits are excluded.
-        result, used = [], set(self.live) | set(self.used)
-        for name in dict.fromkeys(self.refs):
-            if valid(name) and name.casefold() not in self.live and not self.other_groups(name):
-                result.append((name, "已有参照 · 可显示", ""))
-        rows = candidates()
-        labeled = {v.casefold() for _, name, key in rows for v in (name, key)}
-        for name in portraits(self.folder):
-            key = name.casefold()
-            if key not in used and key not in labeled and not self.other_groups(name):
-                result.append((name, "本地头像 · 请核对", ""))
-                used.add(key)
-        for stamp, name, key in rows:
-            if name.casefold() in used or key.casefold() in used:
-                continue
-            if self.other_groups(name):
-                continue
-            result.append((name, stamp, key))
-            used.update((name.casefold(), key.casefold()))
-        return result
-
-    def other_groups(self, name):
-        live = self.live.get(name.casefold(), set()) - {self.category, "未分类"}
-        groups = self.used.get(name.casefold(), set()) - {self.category}
-        patterns = {g for g, rule in self.patterns if fnmatch.fnmatchcase(name.casefold(), rule)}
-        return sorted(groups | patterns | live)
-
-    def prepare(self, items):
-        names, added, skipped = [], [], []
-        folded = {n.casefold(): n for n in self.refs}
-        for name in clean_list(items):
-            name = folded.get(name.casefold(), name)
-            if self.category in self.live.get(name.casefold(), set()):
-                skipped.append(name)
-                continue
-            if "未分类" in self.live.get(name.casefold(), set()):
-                raise ValueError("「%s」已有未分类的本地 Mod，请在管理器内修改分类参照" % name)
-            other = self.other_groups(name)
-            if other:
-                raise ValueError("「%s」已归入或命中其他分类规则 · %s" % (name, "、".join(other)))
-            names.append(name)
-            if name not in self.refs:
-                added.append(name)
-        if not names:
-            raise ValueError("所填角色位已经存在，无需重复创建")
-        return names, added, skipped
-
-    def save(self, items):
-        names, added, _ = self.prepare(items)
-        pins = list(dict.fromkeys([n for n in self.state["pins"] if n in self.refs] + names))
-        if len(pins) > 5000:
-            raise ValueError("该分类的角色位数量已达上限")
-        record = {"before": self.before.decode("utf-8"), "names": names, "added": added,
-                  "previous": self.state["pins"], "checksum": digest(self.before)}
-        state = dict(self.state, pins=pins, last=record)
-        self.commit(extend(self.before, added), state)
-        return names
 
     def previous(self):
         last = self.state.get("last")
@@ -381,197 +228,332 @@ class Slots:
             os.unlink(lock)
 
 
-def refresh(slots, ui, name=None):
-    """Re-read the classification only. A full host refresh can remove files."""
-    if profile() != slots.folder:
-        raise ValueError("用户环境已变化，请重新登录后查看")
-    slots.manager.update_reference_classification()
-    ui.update_classification_list()
-    groups = ui.treeview_classification
-    if not groups.exists(slots.category):
-        ui.value_classification_search.set("")
-        ui.update_classification_list()
-    groups.selection_set(slots.category)
-    groups.focus(slots.category)
-    groups.see(slots.category)
-    if name:
-        ui.value_objects_search.set("")
-    ui.update_objects_list()
-    if name and ui.treeview_objects.exists(name):
-        tree = ui.treeview_objects
-        tree.selection_set(name)
-        tree.focus(name)
-        tree.see(name)
-        tree.focus_set()
-    if not name and not ui.sbin_get_select_objects():
-        ui.sbin_clear_treeview_choices()
+# Only the released roster can introduce names. Model metadata may refine a
+# category, even if it also includes agents whose banners have not started.
+WIKI = "https://wiki.biligame.com/zzz/%E8%A7%92%E8%89%B2%E5%9B%BE%E9%89%B4"
+ENKA = "https://raw.githubusercontent.com/EnkaNetwork/API-docs/master/store/zzz/"
+FALLBACK = "代理人·新实装"
+KINDS = ("成女", "少女", "萝莉", "成男", "新实装")
+DAY = 86400
+BUNDLE = json.loads(read_bytes(join(os.path.dirname(os.path.abspath(__file__)), "agents.json")))
+INCLUDED = BUNDLE["agents"]
+PREVIOUS = set(BUNDLE["previous"])
 
 
-def finish(slots, ui, name=None):
+def published(page):
+    # Frozen builds of the manager do not always include html.parser.
     try:
-        refresh(slots, ui, name)
-    except Exception as exc:
-        messagebox.showwarning(TITLE, "数据已经保存。列表刷新失败，请重新登录后查看。\n" + str(exc),
-                               parent=ui.master)
+        from html import unescape
+    except ImportError:
+        def unescape(text):
+            return text.replace("&amp;", "&")
+    text = page.decode("utf-8")
+    count = re.search(r"共收录已实装角色(?:\s|<[^>]{1,150}>)*(\d{1,3})", text)
+    names = [unescape(name).strip() for name in re.findall(
+        r'<div\s+class="role-name">\s*<a\s[^>]{1,600}>([^<]{1,100})</a>', text)]
+    if (not count or int(count[1]) != len(names) or len(set(names)) != len(names)
+            or not PREVIOUS.union(INCLUDED).issubset(names) or len(names) > 300
+            or not all(valid(n) and len(n) <= 40 for n in names)):
+        raise ValueError("图鉴格式或实装数量变化，沿用已有名单")
+    return [n for n in names if n not in PREVIOUS]
 
 
-class SlotDialog:
-    def __init__(self, ui, slots):
-        self.ui, self.slots = ui, slots
-        self.rows = slots.options()
-        win = self.win = tk.Toplevel(ui.master)
-        win.title(TITLE + "   /   " + slots.category)
-        win.transient(ui.master.winfo_toplevel())
-        win.bind("<Escape>", lambda _: win.destroy())
+def fetch(url):
+    # Import network modules lazily. Some bundled Python runtimes omit TLS.
+    import urllib.request
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+
+    request = urllib.request.Request(url, headers={"User-Agent": "ZZZHashHelper/1.2.0"})
+    with urllib.request.build_opener(NoRedirect).open(request, timeout=8) as response:
+        data = response.read(4 * MAX + 1)
+        if response.status != 200 or len(data) > 4 * MAX:
+            raise ValueError("公开资料响应异常")
+        return data
+
+
+def model_types():
+    avatars = json.loads(fetch(ENKA + "avatars.json"))
+    names = json.loads(fetch(ENKA + "locs.json"))["zh-cn"]
+    kinds = {}
+    for item in avatars.values():
+        key = item["Name"]
+        info = re.match(r"Avatar_(Female|Male)_Size0([0-3])_", key)
+        if info and key in names:
+            kinds[names[key]] = ("成男" if info[1] == "Male" else
+                                 ("萝莉", "萝莉", "少女", "成女")[int(info[2])])
+    return kinds
+
+
+def synchronize(current):
+    names = published(fetch(WIKI))
+    result = current.copy()
+    missing = [name for name in names if result.get(name, "新实装") == "新实装"]
+    if missing:
+        try:
+            models = model_types()
+        except Exception:
+            models = {}
+        for name in missing:
+            result[name] = models.get(name, "新实装")
+    return result
+
+
+def cache_paths(folder):
+    directory = join(os.path.dirname(folder), STATE)
+    if os.path.lexists(directory):
+        plain(directory, True)
+    return directory, join(directory, "released-v1.json")
+
+
+def read_roster(folder):
+    _, path = cache_paths(folder)
+    if not os.path.lexists(path):
+        return None, INCLUDED.copy(), 0
+    raw = read_bytes(path)
+    value = json.loads(raw)
+    if not isinstance(value, dict) or value.get("schema") != 1:
+        raise ValueError("实装名单缓存格式有误")
+    rows, checked = value["agents"], value["checked"]
+    if (not isinstance(rows, dict) or len(rows) > 300 or
+            not all(valid(name) and name not in PREVIOUS and kind in KINDS for name, kind in rows.items())
+            or not isinstance(checked, int) or checked < 0 or checked > time.time() + 600):
+        raise ValueError("实装名单缓存无效")
+    rows.update(INCLUDED)
+    return raw, rows, checked
+
+
+def store_roster(folder, raw, rows, checked):
+    directory, path = cache_paths(folder)
+    os.makedirs(directory, exist_ok=True)
+    plain(directory, True)
+    data = json.dumps(dict(schema=1, checked=checked, agents=rows), ensure_ascii=False).encode()
+    replace(path, raw, data)
+
+
+def is_zzz(folder, groups):
+    name = os.path.basename(os.path.dirname(folder)).lower()
+    if "绝区零" in name or "绝區零" in name or "zzz" in name or "zzmi" in name:
+        return True
+    if "绳匠" in groups or "邦布" in groups:
+        return True
+    return any(g.startswith("代理人") for g in groups) and len(
+        {n for refs in groups.values() for n in refs if n in PREVIOUS or n in INCLUDED}) >= 2
+
+
+def layout(rows, groups):
+    """Resolve a single group per agent. Existing exact and wildcard rules win."""
+    locations = {}
+    for name, kind in rows.items():
+        exact = [g for g, refs in groups.items() if name in refs]
+        matches = exact or [g for g, refs in groups.items()
+                            if any(fnmatch.fnmatchcase(name, key) for key in refs)]
+        if matches:
+            locations[name] = matches[0]
+            continue
+        target = next((g for g in groups if re.sub(r"[ ·•・.．_-]", "", g) == "代理人" + kind), None)
+        locations[name] = target or next((g for g in ("代理人", "角色") if g in groups), FALLBACK)
+    return locations
+
+
+class Roster:
+    def __init__(self, manager, ui):
+        self.manager, self.ui = manager, ui
+        self.classes = manager.get_class_list
+        self.objects = manager.get_object_list
+        self.refs = manager.get_reference_object_list
+        self.predict = manager.object_name_class_prediction
+        self.folder = None
+        self.rows, self.checked = {}, 0
+        self.raw, self.worker, self.result = None, None, None
+        self.status = ""
+        self.retry = 0
+        self.window = None
+        self.displayed = None
+
+    def current(self):
+        try:
+            folder = profile()
+            groups = {g: self.refs(g) for g in self.manager.get_reference_class_list() if g != "未分类"}
+            if not is_zzz(folder, groups):
+                self.folder = None
+                return {}
+            if folder != self.folder:
+                self.folder, self.retry = folder, 0
+                try:
+                    self.raw, self.rows, self.checked = read_roster(folder)
+                    self.status = "已读取上次同步的名单" if self.raw else "已加载内置名单"
+                except Exception:
+                    self.raw, self.rows, self.checked = None, INCLUDED.copy(), 0
+                    self.status = "缓存读取失败，使用内置名单"
+            return layout(self.rows, groups)
+        except (OSError, ValueError, TypeError, AttributeError):
+            self.folder = None
+            return {}
+
+    def get_classes(self):
+        groups = self.classes()
+        if FALLBACK in self.current().values() and FALLBACK not in groups:
+            groups = list(groups)
+            groups.insert(groups.index("未分类") if "未分类" in groups else len(groups), FALLBACK)
+        return groups
+
+    def get_objects(self, class_):
+        actual = with_empty(self.manager, self.objects, class_)
+        locations = self.current()
+        if not locations:
+            return actual
+        if class_ == "未分类":
+            return [n for n in actual if n not in locations]
+        return actual + [n for n, group in locations.items() if group == class_ and n not in actual]
+
+    get_objects._zzz_auto = True
+
+    def get_refs(self, class_):
+        original = self.refs(class_)
+        return original + [n for n, group in self.current().items() if group == class_ and n not in original]
+
+    def prediction(self, object_name):
+        original = self.predict(object_name)
+        if original:
+            return original
+        group = self.current().get(object_name)
+        return [group] if group else []
+
+    def redraw(self):
+        self.ui.update_classification_list()
+        self.ui.update_objects_list()
+
+    def start(self):
+        if self.worker or not self.current():
+            return
+        origin, rows = self.folder, self.rows.copy()
+
+        def download():
+            try:
+                self.result = origin, synchronize(rows), ""
+            except Exception:
+                self.result = origin, None, "图鉴暂不可用，已保留上次名单"
+
+        self.status = "正在核对公开实装图鉴…"
+        self.worker = threading.Thread(target=download, daemon=True)
+        self.worker.start()
+
+    def poll(self):
+        active = self.current()
+        if self.folder != self.displayed:
+            self.displayed = self.folder
+            if active:
+                self.redraw()
+        if self.worker and not self.worker.is_alive():
+            self.worker = None
+            origin, rows, status = self.result
+            self.result = None
+            if active and self.folder == origin:
+                if rows is None:
+                    self.status, self.retry = status, time.time() + 3600
+                else:
+                    self.checked, self.rows = int(time.time()), rows
+                    try:
+                        store_roster(origin, self.raw, rows, self.checked)
+                        self.raw, _, _ = read_roster(origin)
+                        self.status = "实装名单已更新"
+                    except Exception:
+                        self.status = "本次已更新，无法保存本地缓存"
+                    if active != self.current():
+                        self.redraw()
+        if active and not self.worker and time.time() >= max(self.checked + DAY / 2, self.retry):
+            self.start()
+        if self.window and self.window.winfo_exists():
+            self.render()
+
+    def tick(self):
+        try:
+            self.poll()
+        finally:
+            self.ui.master.after(750 if self.worker else 4000, self.tick)
+
+    def render(self):
+        places = self.current()
+        stamp = time.strftime("%m-%d %H:%M", time.localtime(self.checked)) if self.checked else ""
+        info = self.status + ("   ·   " + stamp if stamp else "")
+        self.hint.configure(text=info if places else "请登录绝区零用户")
+        self.button.configure(state="disabled" if self.worker or not places else "normal")
+        if self.shown != places:
+            self.shown = places
+            self.table.delete(*self.table.get_children())
+            for name, group in reversed(list(places.items())):
+                self.table.insert("", "end", values=(name, group))
+
+    def show(self):
+        if self.window and self.window.winfo_exists():
+            self.window.lift()
+            return
+        win = self.window = tk.Toplevel(self.ui.master)
+        win.title("绝区零 · 实装角色")
+        win.transient(self.ui.master.winfo_toplevel())
         box = ttk.Frame(win, padding=18)
         box.pack(fill="both", expand=True)
-        box.columnconfigure(0, weight=1)
-        box.rowconfigure(3, weight=1)
-        header = ttk.Frame(box)
-        header.grid(row=0, column=0, sticky="ew")
-        ttk.Label(header, text="新建角色位", font=("Microsoft YaHei UI", 14, "bold")).pack(side="left")
-        ttk.Label(header, text=slots.profile_name + "    /    " + slots.category).pack(side="right")
-        ttk.Label(box, text="搜索候选角色，或在下方直接输入名称。已收录的换装不会单独建位。").grid(
-            row=1, column=0, sticky="w", pady=(8, 10))
-        self.query = tk.StringVar(win)
-        search = self.search = ttk.Entry(box, textvariable=self.query)
-        search.grid(row=2, column=0, sticky="ew")
-        search.bind("<Return>", lambda _: self.pick_first())
-        self.query.trace_add("write", self.filter)
+        ttk.Label(box, text="自动加入实装角色", font=("Microsoft YaHei UI", 14, "bold")).pack(anchor="w")
+        ttk.Label(box, text="从 3.4 起自动显示新角色。选中角色后即可拖入 Mod。").pack(anchor="w", pady=(7, 14))
         frame = ttk.Frame(box)
-        frame.grid(row=3, column=0, sticky="nsew", pady=(8, 0))
-        # The main view may set a tall row height for its two-line entries.
-        # Clamp our single-line table independently on smaller Windows displays.
-        row = str(ttk.Style().lookup("Treeview", "rowheight"))
-        pixels = max(42, int(row)) if row.isdecimal() else 48
-        height = max(3, min(7, (win.winfo_screenheight() - 485) // pixels))
-        table = self.table = ttk.Treeview(frame, show="headings", selectmode="extended",
-                                         columns=("name", "key", "stamp"), height=height)
-        for key, title, width in (("name", "角色", 156), ("key", "资料目录", 165),
-                                  ("stamp", "首次收录 / 状态", 166)):
-            table.column(key, width=width, minwidth=96)
-            table.heading(key, text=title)
-        bar = ttk.Scrollbar(frame, orient="vertical", command=table.yview)
-        table.configure(yscrollcommand=bar.set)
-        table.pack(side="left", fill="both", expand=True)
-        bar.pack(side="right", fill="y")
-        table.bind("<Double-Button-1>", self.double_click)
-        table.bind("<Return>", lambda _: self.pick())
-        controls = ttk.Frame(box)
-        controls.grid(row=4, column=0, sticky="ew", pady=(9, 11))
-        self.hint = ttk.Label(controls)
-        self.hint.pack(side="left")
-        self.add_button = ttk.Button(controls, text="加入清单 ↓", command=self.pick)
-        self.add_button.pack(side="right")
-        ttk.Label(box, text="待创建的角色名    ·    每行一个，可粘贴多个").grid(row=5, column=0, sticky="w")
-        self.names = tk.Text(box, width=48, height=3, font="TkDefaultFont", wrap="none",
-                             padx=8, pady=6, undo=True)
-        self.names.grid(row=6, column=0, sticky="ew", pady=(6, 14))
+        frame.pack(fill="both", expand=True)
+        self.table = ttk.Treeview(frame, columns=("name", "group"), show="headings", height=5)
+        for key, label in (("name", "角色"), ("group", "所在分类")):
+            self.table.column(key, width=226, anchor="center")
+            self.table.heading(key, text=label)
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=self.table.yview)
+        self.table.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.table.pack(side="left", fill="both", expand=True)
+        ttk.Label(box, text="每 12 小时检查 BWIKI，分类参考 Enka。原分类文件保持不变。").pack(anchor="w", pady=(13, 9))
         actions = ttk.Frame(box)
-        actions.grid(row=7, column=0, sticky="ew")
-        self.save_button = ttk.Button(actions, text="创建并选中", command=self.submit)
-        self.save_button.pack(side="right")
-        ttk.Button(actions, text="取消", command=win.destroy).pack(side="right", padx=10)
-        ttk.Label(actions, text="仅修改此分类，保存前自动备份").pack(side="left")
-        self.filter()
-        win.update_idletasks()
-        w, h = win.winfo_reqwidth(), win.winfo_reqheight()
-        parent = ui.master.winfo_toplevel()
-        x = parent.winfo_rootx() + (parent.winfo_width() - w) // 2
-        y = parent.winfo_rooty() + (parent.winfo_height() - h) // 2
-        win.geometry("+%d+%d" % (max(x, 0), max(y, 0)))
-        win.grab_set()
-        self.names.focus_set()
+        actions.pack(fill="x")
+        self.hint = ttk.Label(actions)
+        self.hint.pack(side="left")
+        self.button = ttk.Button(actions, text="检查更新", command=lambda: (self.start(), self.render()))
+        self.button.pack(side="right")
+        win.bind("<Escape>", lambda _: win.destroy())
+        self.shown = None
+        self.render()
+        return win
 
-    def filter(self, *_):
-        self.table.delete(*self.table.get_children())
-        q = self.query.get().strip().casefold()
-        for i, (name, stamp, key) in enumerate(self.rows):
-            if q in (name + " " + key).casefold():
-                self.table.insert("", "end", str(i), values=(name, key, stamp))
-        count = len(self.table.get_children())
-        self.hint.configure(text=(f"{count} 个候选    ·    双击添加，Ctrl 可多选" if count
-                                  else "未找到候选，可在下方手填新名称"))
-
-    def pick_first(self):
-        items = self.table.get_children()
-        if items:
-            self.table.selection_set(items[0])
-            self.pick()
-
-    def double_click(self, event):
-        row = self.table.identify_row(event.y)
-        if row:
-            self.table.selection_set(row)
-            self.pick()
-
-    def pick(self):
-        existing = [s.strip() for s in self.names.get("1.0", "end").splitlines() if s.strip()]
-        existing += [self.rows[int(i)][0] for i in self.table.selection()]
-        self.names.delete("1.0", "end")
-        self.names.insert("1.0", "\n".join(dict.fromkeys(existing)))
-        self.names.see("end")
-
-    def submit(self):
+    def undo(self):
         try:
-            items = self.names.get("1.0", "end").splitlines()
-            if not any(s.strip() for s in items) and self.table.selection():
-                items = [self.rows[int(i)][0] for i in self.table.selection()]
-            names, added, skipped = self.slots.prepare(items)
-            info = "%s  /  %s\n\n%s\n\n新增 %d 条分类参照，显示 %d 个已有空位。" % (
-                self.slots.profile_name, self.slots.category, "、".join(names[:12]) +
-                (" 等 %d 个角色" % len(names) if len(names) > 12 else ""),
-                len(added), len(names) - len(added))
-            if skipped:
-                info += "\n已跳过 %d 个已存在的角色。" % len(skipped)
-            if not messagebox.askokcancel("确认创建角色位", info, parent=self.win):
-                return
-            created = self.slots.save(items)
+            group = self.ui.value_classification_item
+            entry = Legacy(self.manager, group, self.refs)
+            names, _, _ = entry.previous()
+            if messagebox.askokcancel("撤销旧版建位", "撤销 1.1 版手动添加的角色位？\n" + "、".join(names[:12]),
+                                      parent=self.ui.master):
+                entry.undo()
+                self.manager.update_reference_classification()
+                self.redraw()
         except Exception as exc:
-            messagebox.showerror(TITLE, str(exc), parent=self.win)
-            return
-        self.win.destroy()
-        finish(self.slots, self.ui, created[0])
+            messagebox.showerror(TITLE, str(exc), parent=self.ui.master)
+
+    def has_legacy(self, category):
+        try:
+            return bool(read_state(location(profile(), category)[2], category)[1].get("last"))
+        except Exception:
+            return False
+
+    def install(self):
+        menu = self.ui.treeview_classification_menu
+        menu.add_label("查看实装角色…", self.show, group=120, order=1)
+        menu.add_label("撤销旧版建位", self.undo, group=120, condition=self.has_legacy, need_value=True, order=2)
+        self.manager.get_object_list = self.get_objects
+        self.manager.get_class_list = self.get_classes
+        self.manager.get_reference_object_list = self.get_refs
+        self.manager.object_name_class_prediction = self.prediction
+        self.ui.master.after(500, self.tick)
 
 
 def main():
     import core
-    ui = core.window.interface.mods_manage
     manager = core.module.mods_manage
-    original = manager.get_object_list
-    if getattr(original, "_zzz_slots", False):
+    if getattr(manager.get_object_list, "_zzz_auto", False):
         return
-
-    def visible(class_):
-        return with_empty(manager, original, class_)
-
-    def show(category, undo=False):
-        try:
-            slots = Slots(manager, category)
-            if not undo:
-                return SlotDialog(ui, slots)
-            names, _, _ = slots.previous()
-            info = "%s  /  %s\n\n撤销上次创建的角色位？\n%s" % (
-                slots.profile_name, category, "、".join(names[:12]))
-            if messagebox.askokcancel("撤销上次建位", info, parent=ui.master):
-                slots.undo()
-                finish(slots, ui)
-        except Exception as exc:
-            messagebox.showerror(TITLE, str(exc), parent=ui.master)
-
-    def selectable(value):
-        return bool(value and value != "未分类")
-
-    for method in ("get_class_list", "get_reference_class_list", "get_reference_object_list",
-                   "get_object_sha_list", "update_reference_classification"):
-        if not callable(getattr(manager, method, None)):
-            raise RuntimeError("当前管理器缺少 " + method)
-    menu = ui.treeview_classification_menu
-    menu.add_label("新建角色位…", lambda: show(ui.value_classification_item), group=120,
-                   condition=selectable, need_value=True, order=1)
-    menu.add_label("撤销上次建位", lambda: show(ui.value_classification_item, True), group=120,
-                   condition=selectable, need_value=True, order=2)
-    ui.treeview_objects_menu.add_label("新建角色位…", lambda: show(ui.sbin_get_select_classification()),
-                                      group=120, condition=lambda: selectable(ui.sbin_get_select_classification()))
-    visible._zzz_slots = True
-    manager.get_object_list = visible
+    roster = Roster(manager, core.window.interface.mods_manage)
+    roster.install()

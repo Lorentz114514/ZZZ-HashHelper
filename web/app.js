@@ -365,7 +365,7 @@ $('apply').onclick=()=>{
   modal('备份并修复 '+paths.length+' 个文件？',
     '<p>将更新 '+list.length+' 个配置段中的 '+fields+' 处字段。请先关闭游戏和配置编辑器。</p>'+
     '<div class="dialogBox"><strong>'+esc(plan.root)+'</strong><br>'+paths.slice(0,5).map(esc).join('<br>')+(paths.length>5?'<br>… 另有 '+(paths.length-5)+' 个文件':'')+'</div>'+
-    '<p>原件将保存到该目录下的 <code>'+esc(state.config.backupName)+'</code>。</p>'+when+review,
+    '<p>原件将保存到该目录下的 <code>'+esc(/[\\/]work[\\/]Mods$/i.test(plan.root)?'_ZZZHashBackups':state.config.backupName)+'</code>。</p>'+when+review,
     '确认修复',()=>task('正在校验原件、备份并写入…',async()=>{
       const batch=await api('apply',{plan:plan.id,ids,reviewed:conditions.length>0});
       resetPlan();clearHistory();
@@ -470,10 +470,11 @@ function showManager(m){
   $('managerPath').value=m.root;
   $('slotResult').hidden=false;
   $('profileList').textContent='发现用户 · '+m.users.join('、');
-  $('installSlots').hidden=m.status!=='ready';
+  $('installSlots').hidden=!['ready','upgrade'].includes(m.status);
   const statuses={
     ready:['已识别管理器目录','安装前请退出 D3dx。仅在 plugins 下新增 ZZZSlots，不会改动现有插件和账号。'],
-    installed:['已安装 ZZZSlots','重新打开 D3dx，在左侧分类上右键选择「新建角色位…」。'],
+    upgrade:['检测到 v1.1.0','安装前退出 D3dx，升级时会将旧插件移出 plugins 备份。'],
+    installed:['已安装 ZZZSlots','重开 D3dx 即可查看 3.4 起的实装角色。'],
     conflict:['已有其他版本或自定义文件','没有覆盖任何文件。如需换版，退出 D3dx，把原 plugins\\ZZZSlots 文件夹移到 plugins 外备份后重新检测。']
   };
   [$('managerState').textContent,$('managerHelp').textContent]=statuses[m.status];
@@ -490,11 +491,11 @@ $('managerPath').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)detectSlots();
 $('detectSlots').onclick=detectSlots;
 $('installSlots').onclick=()=>{
   const m=state.manager;
-  if(!m||!m.id||m.status!=='ready')return;
+  if(!m||!m.id||!['ready','upgrade'].includes(m.status))return;
   modal('安装 ZZZSlots 插件？',
     '<p>请先退出 D3dx。下次打开管理器时，它会通过原生插件接口加载本地 Python 插件。</p>'+
     '<div class="dialogBox"><strong>'+esc(m.root)+'\\plugins\\ZZZSlots</strong></div>'+
-    '<p>安装时不写入用户配置。建位时才会备份并更新所选用户的分类。</p>',
+    '<p>插件每 12 小时检查 BWIKI 实装图鉴，分类参考 Enka。已有分类保持不变。</p>',
     '确认安装',()=>task('正在校验并安装插件…',async()=>{
       clearManager();
       showManager(await api('slots',{id:m.id}));

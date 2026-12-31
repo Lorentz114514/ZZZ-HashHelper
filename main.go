@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -28,7 +29,7 @@ const helpText = `ZZZ 哈希助手 · XXMI / ZZMI / 3DMigoto
   ZZZHashHelper demo [-json]
 
 scan 默认只预览。-apply 仅写入可修复项，不自动处理需确认项。
-同一批次的备份放在所选目录下的 DISABLED_ZZZHashBackups。
+D3dx 工作目录使用 _ZZZHashBackups，其余目录使用 DISABLED_ZZZHashBackups。
 -sync 会先检查 GitHub 数据，联网失败即中止本次扫描。`
 
 func main() {
@@ -102,7 +103,7 @@ func run(args []string, w io.Writer) error {
 		if err != nil {
 			return err
 		}
-		if root == "" {
+		if root == "" && runtime.GOOS != "windows" {
 			root = detectMods()
 		}
 		return serveUI(db, root, noBrowser, w)

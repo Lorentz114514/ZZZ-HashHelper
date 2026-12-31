@@ -18,21 +18,6 @@ func configureConsole() {
 	title, _ := syscall.UTF16PtrFromString("ZZZ 哈希助手 · 请保留此窗口")
 	kernel.NewProc("SetConsoleTitleW").Call(uintptr(unsafe.Pointer(title)))
 }
-func openBrowser(address string) error {
-	u, err := syscall.UTF16PtrFromString(address)
-	if err != nil {
-		return err
-	}
-	open := shell.NewProc("ShellExecuteW")
-	if e := open.Find(); e != nil {
-		return fmt.Errorf("无法调用系统浏览器 · %w", e)
-	}
-	result, _, _ := open.Call(0, 0, uintptr(unsafe.Pointer(u)), 0, 0, 1)
-	if result <= 32 {
-		return fmt.Errorf("无法启动默认浏览器 (%d)", result)
-	}
-	return nil
-}
 func canPick() bool {
 	for _, method := range []*syscall.LazyProc{ole.NewProc("CoInitializeEx"), ole.NewProc("CoUninitialize"), ole.NewProc("CoCreateInstance"), ole.NewProc("CoTaskMemFree"), shell.NewProc("SHCreateItemFromParsingName")} {
 		if method.Find() != nil {

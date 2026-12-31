@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -107,27 +106,14 @@ func TestSlotMetadata(t *testing.T) {
 		t.Fatal(e)
 	}
 	var v struct {
-		Agents  []struct{ ID, Name, Date string }
-		Outfits []string
+		Agents   map[string]string
+		Previous []string
 	}
-	if e := json.Unmarshal(raw, &v); e != nil {
-		t.Fatal(e)
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatal(err)
 	}
-	lib, e := decodeLibrary(embedded)
-	if e != nil {
-		t.Fatal(e)
-	}
-	seen := map[string]bool{}
-	for _, row := range v.Agents {
-		if seen[row.ID] || row.Name != zhNames[row.ID] || !dateRE.MatchString(row.Date) || strings.Contains(row.Name, " · ") {
-			t.Fatal(row)
-		}
-		seen[row.ID] = true
-	}
-	for name := range lib.Agents {
-		if !seen[name] && !slices.Contains(v.Outfits, name) {
-			t.Fatalf("missing %s", name)
-		}
+	if v.Agents["挽昼"] != "成女" || v.Agents["知更鸟"] != "少女" || len(v.Previous) != 62 {
+		t.Fatal(v)
 	}
 	code, _ := slotFile("main.py")
 	if !bytes.Contains(code, []byte("__version__ = \""+version+"\"")) {

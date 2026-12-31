@@ -5,7 +5,7 @@ import "strings"
 // The repository directory remains the primary key. Outfits with the same
 // agent are separate profiles, including when they share a Chinese name.
 var zhNames = map[string]string{
-	"Alice": "爱丽丝", "Anby": "安比", "Anton": "安东", "Aria": "爱芮", "Astra": "耀嘉音", "Banyue": "盘岳",
+	"Alice": "爱丽丝", "Anby": "安比", "Anton": "安东", "Aria": "爱芮", "Astra": "耀嘉音", "Banyue": "般岳",
 	"Belle": "铃", "Ben": "本", "Billy": "比利", "BillyStarlight": "星徽·比利", "Burnice": "柏妮思",
 	"Caesar": "凯撒", "Cissia": "希希芙", "Claret": "克拉蕾", "Corin": "可琳", "Dialyn": "琉音",
 	"Ellen": "艾莲", "Evelyn": "伊芙琳", "Grace": "格莉丝", "Harumasa": "浅羽悠真", "Hugo": "雨果",
@@ -15,7 +15,7 @@ var zhNames = map[string]string{
 	"Phoenix": "菲欧妮", "PhoenixDaydream": "菲欧妮 · Daydream", "PhoenixIllness": "菲欧妮 · Illness", "Piper": "派派", "Promeia": "普罗米娅", "Pulchra": "波可娜", "Pyrois": "佩洛伊斯", "Qingyi": "青衣",
 	"Remielle": "蕾米埃尔", "Rina": "丽娜", "Roxy": "洛克茜", "Seed": "席德", "Seth": "赛斯",
 	"Sigrid": "希格莉德", "Soldier0": "零号·安比", "Soldier11": "11号", "Soukaku": "苍角",
-	"Sunna": "千夏", "Trigger": "扳机", "Velina": "维琳娜", "Vivian": "薇薇安", "Wise": "哲",
+	"Sunbringer": "挽昼", "Robin": "知更鸟", "Sunna": "千夏", "Trigger": "扳机", "Velina": "维琳娜", "Vivian": "薇薇安", "Wise": "哲",
 	"Yanagi": "月城柳", "YeShunguang": "叶瞬光", "Yidhari": "伊德海莉", "Yixuan": "仪玄", "Yuzuha": "柚叶",
 	"Zhao": "照", "ZhuYuan": "朱鸢",
 }

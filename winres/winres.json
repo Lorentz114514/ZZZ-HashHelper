@@ -9,10 +9,10 @@
     "long-path-aware":true
   }}},
   "RT_VERSION":{"#1":{"0000":{
-    "fixed":{"file_version":"1.1.0.0","product_version":"1.1.0.0"},
+    "fixed":{"file_version":"1.2.0.0","product_version":"1.2.0.0"},
     "info":{
-      "0804":{"ProductName":"ZZZ 哈希助手","FileDescription":"ZZMI Mod 哈希检查与备份恢复","InternalName":"ZZZHashHelper","OriginalFilename":"ZZZHashHelper.exe","FileVersion":"1.1.0","ProductVersion":"1.1.0","Comments":"GPL-3.0"},
-      "0409":{"ProductName":"ZZZ HashHelper","FileDescription":"ZZMI Mod hash comparison and recovery","InternalName":"ZZZHashHelper","OriginalFilename":"ZZZHashHelper.exe","FileVersion":"1.1.0","ProductVersion":"1.1.0","Comments":"GPL-3.0"}
+      "0804":{"ProductName":"ZZZ 哈希助手","FileDescription":"ZZMI Mod 哈希检查与备份恢复","InternalName":"ZZZHashHelper","OriginalFilename":"ZZZHashHelper.exe","FileVersion":"1.2.0","ProductVersion":"1.2.0","Comments":"GPL-3.0"},
+      "0409":{"ProductName":"ZZZ HashHelper","FileDescription":"ZZMI Mod hash comparison and recovery","InternalName":"ZZZHashHelper","OriginalFilename":"ZZZHashHelper.exe","FileVersion":"1.2.0","ProductVersion":"1.2.0","Comments":"GPL-3.0"}
     }
   }}}
 }

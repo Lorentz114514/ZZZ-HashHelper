@@ -128,25 +128,31 @@ def main(root):
     ui.update_classification_list()
     window.update()
     tree = ui.treeview_classification
-    tree.focus("绳匠")
-    tree.selection_set("绳匠")
-    x, y, w, h = tree.bbox(category)
-    tree.event_generate("<Button-3>", x=x + 10, y=y + h // 2)
-    window.update()
-    assert ui.value_classification_item == category
-    menu = [m for m in tree.winfo_children() if m.winfo_class() == "Menu"][-1]
-    i = menu.index("新建角色位…")
-    menu.unpost()
-    assert i is not None
-    dialog = ui.treeview_classification_menu._table[120][0]["command"]()
-    assert dialog and not errors, errors
-    assert not any(row[0] in ("安比", "席德", "铃", "哲") for row in dialog.rows)
-    dialog.query.set("Roxy")
-    dialog.pick_first()
-    dialog.query.set("")
-    dialog.names.insert("end", "\n示例新角色\n已有空位")
-    window.update()
+    # Neither clicking a menu nor downloading a catalog is needed for these.
+    plug.fetch = lambda url: (_ for _ in ()).throw(OSError("offline"))
+    assert "挽昼" in man.get_object_list(category)
+    assert "知更鸟" in man.get_object_list("代理人·少女")
+    assert man.get_object_list("绳匠") == []
+    for group, name in ((category, "挽昼"), ("代理人·少女", "知更鸟")):
+        tree.focus(group)
+        tree.selection_set(group)
+        window.update()
+        ui.update_objects_list()
+        assert ui.treeview_objects.item(name, "text").endswith("[0/0]")
+        assert man.object_name_class_prediction(name) == [group]
+        assert name in man.get_reference_object_list(group)
+        ui.treeview_objects.focus(name)
+        ui.treeview_objects.selection_set(name)
+        window.update()
+        check_import_defaults(window, root, name)
 
+    tree.focus(category)
+    tree.selection_set(category)
+    window.update()
+    ui.update_objects_list()
+    ui.treeview_objects.focus("挽昼")
+    ui.treeview_objects.selection_set("挽昼")
+    window.update()
     def snapshot(name, target):
         if args.screens:
             from PIL import ImageGrab
@@ -155,48 +161,28 @@ def main(root):
             ImageGrab.grab(bbox=(x0, y0, x0 + target.winfo_width(), y0 + target.winfo_height())).save(
                 args.screens / (name + ".png"))
 
-    snapshot("slots", dialog.win)
-    dialog.save_button.invoke()
-    window.update()
-    assert not errors, errors
-    assert ui.sbin_get_select_classification() == category
-    assert ui.sbin_get_select_objects() == "洛克茜"
-    assert "洛克茜" in man.get_reference_object_list(category)
-    assert man.object_name_class_prediction("洛克茜") == [category]
-    assert man.get_load_object_sha("席德") == "01" and (work / "01").is_dir()
-    assert ui.treeview_objects.item("洛克茜", "text").endswith("[0/0]")
-    assert (cat / category).read_bytes() == original + "\r\n洛克茜\r\n示例新角色\r\n".encode()
-    check_import_defaults(window, root, "洛克茜")
-    ui.update_choices_list()
-    ui.sbin_update_preview(None)
-    window.update()
     snapshot("created", window)
-    plug._cache.clear()
-    man.refresh()
-    assert man.get_object_list(category).count("示例新角色") == 1
-    ui.treeview_classification_menu._table[120][1]["command"]()
+    x, y, w, h = tree.bbox(category)
+    tree.event_generate("<Button-3>", x=x + 10, y=y + h // 2)
     window.update()
-    assert not errors, errors
-    assert (cat / category).read_bytes() == original
-    assert "示例新角色" not in man.get_object_list(category)
-    slots = plug.Slots(man, category)
-    slots.save(["示例新角色"])
-    plug.refresh(slots, ui, "示例新角色")
-    add_real("示例新角色", "04")
+    menu = [m for m in tree.winfo_children() if m.winfo_class() == "Menu"][-1]
+    assert menu.index("查看实装角色…") is not None
+    menu.unpost()
+    dialog = ui.treeview_classification_menu._table[120][0]["command"]()
+    window.update()
+    snapshot("slots", dialog)
+    dialog.destroy()
+    add_real("挽昼", "04")
     man.refresh()
     ui.update_objects_list()
-    assert man.get_object_list(category).count("示例新角色") == 1
-    assert ui.treeview_objects.item("示例新角色", "text").endswith("[1/1]")
+    assert man.get_object_list(category).count("挽昼") == 1
+    assert "挽昼" not in man.get_object_list("未分类")
+    assert ui.treeview_objects.item("挽昼", "text").endswith("[1/1]")
     assert man.get_load_object_sha("席德") == "01" and (work / "01").is_dir()
-    try:
-        plug.Slots(man, category).undo()
-    except ValueError as e:
-        assert "Mod" in str(e)
-    else:
-        raise AssertionError("undo after import should be refused")
+    assert (cat / category).read_bytes() == original
     assert not errors, errors
     window.destroy()
-    print("PASS", src.parent.name, "plugin load, right-click, native Tk, focus, import selection, [0/0] -> [1/1], backup, undo, active Mod")
+    print("PASS", src.parent.name, "automatic slots, native Tk, import defaults, [0/0] -> [1/1], unchanged files")
 
 
 if __name__ == "__main__":

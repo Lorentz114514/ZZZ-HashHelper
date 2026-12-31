@@ -76,7 +76,7 @@ func cleanInput(input string) (string, error) {
 
 func skipDir(name string) bool {
 	n := strings.ToLower(name)
-	if strings.HasPrefix(n, ".") || strings.HasPrefix(n, "disabled") || strings.HasPrefix(n, "frameanalysis-") ||
+	if n == strings.ToLower(workBackup) || n == "mod_temp" || n == "mods_temp" || strings.HasPrefix(n, ".") || strings.HasPrefix(n, "disabled") || strings.HasPrefix(n, "frameanalysis-") ||
 		strings.HasPrefix(n, "backup_") || strings.HasPrefix(n, "backup-") {
 		return true
 	}
@@ -113,6 +113,14 @@ func modsPath(input string) (string, error) {
 	}
 	if !hasDir(dir) {
 		return "", fmt.Errorf("请选本地 Mods 文件夹，目录不存在或为链接 %s", dir)
+	}
+	if dirs, e := choicesFor(dir); e != nil {
+		return "", e
+	} else if len(dirs) > 0 {
+		dir, err = onlyWork(dirs)
+		if err != nil {
+			return "", err
+		}
 	}
 	if !strings.EqualFold(filepath.Base(dir), "Mods") {
 		for _, sub := range []string{filepath.Join("ZZMI", "Mods"), "Mods"} {
@@ -287,6 +295,9 @@ func scan(input string, cat *Catalog, manual Manual) (*Plan, error) {
 	defer root.Close()
 	p := newPlan(cat, manual)
 	p.Root = dir
+	if workMods(dir) {
+		p.notice("D3dx · 只扫描已解压的启用项，跳过 disabled- 停用缓存。修复只影响工作副本，清缓存或重新解压后需要重新扫描。")
+	}
 	p.rootInfo, err = root.Stat(".")
 	if err != nil {
 		return nil, err
@@ -350,7 +361,9 @@ func scan(input string, cat *Catalog, manual Manual) (*Plan, error) {
 		return nil, err
 	}
 	p.crossFileCheck()
-	if p.Summary.Files == 0 {
+	if p.Summary.Files == 0 && workMods(dir) {
+		p.notice("请在 D3dx 选择角色并启用一个含 INI 的 Mod，等待解压完成后再扫描。")
+	} else if p.Summary.Files == 0 {
 		p.notice("未找到可读的 Mod INI，请确认目录并解压 Mod 压缩包。")
 	}
 	if len(p.Rows) == 0 && p.Summary.Files > 0 {

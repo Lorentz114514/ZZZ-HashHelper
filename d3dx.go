@@ -36,8 +36,24 @@ type managerInfo struct {
 	dir    os.FileInfo
 }
 
-// Walking upward also accepts home/<user>/work/Mods or a category directory.
-// Only the known executable name and profile layout are checked. Nothing runs.
+// Only offer automatic upgrade for a recognized, unmodified v1.1.0 plugin.
+// Preserve the entire old folder outside the loader path before switching.
+var originalPlugin = map[string]string{
+	"main.py":         "ba7637ef52c2881b26db74352ace01198cc65e8f9bf30262ef2a06d0ca4a2b00",
+	"description.txt": "63f568ec01eafd587ab7b60bc265446d383964cfff2fdfc2cac88420d190f212",
+	"agents.json":     "0c442510d28bd40394e9eac5eb3b8d822d3352564ddc2eb9195ecf0e75f65ca8",
+}
+
+func priorPlugin(root *os.Root) bool {
+	for name, sum := range originalPlugin {
+		data, _, err := readAt(root, slotPlugin+"/"+name, 2<<20)
+		if err != nil || digest(data) != sum {
+			return false
+		}
+	}
+	return true
+}
+
 func findManager(input string) string {
 	dir, err := cleanInput(input)
 	if err != nil {
@@ -50,8 +66,7 @@ func findManager(input string) string {
 		return ""
 	}
 	for i := 0; i < 7 && filepath.Dir(dir) != dir; i++ {
-		st, e := os.Lstat(filepath.Join(dir, managerEXE))
-		if e == nil && st.Mode().IsRegular() && !isLink(st) && hasDir(dir) && hasDir(filepath.Join(dir, "home")) {
+		if standardManager(dir) {
 			return dir
 		}
 		dir = filepath.Dir(dir)
@@ -124,6 +139,10 @@ func inspectManager(input string) (*managerInfo, error) {
 			return nil, fmt.Errorf("插件路径无效或是链接 · %s", rel)
 		}
 	}
+	if priorPlugin(root) {
+		m.Status = "upgrade"
+		return m, nil
+	}
 	m.ID = ""
 	m.Status = "installed"
 	for _, file := range []string{"agents.json", "description.txt", "main.py"} {
@@ -138,14 +157,14 @@ func inspectManager(input string) (*managerInfo, error) {
 }
 
 func installSlots(preview *managerInfo, id string) (*managerInfo, error) {
-	if preview == nil || preview.Status != "ready" || id == "" || id != preview.ID {
+	if preview == nil || (preview.Status != "ready" && preview.Status != "upgrade") || id == "" || id != preview.ID {
 		return nil, errors.New("请先重新检测管理器")
 	}
 	m, err := inspectManager(preview.Root)
 	if err != nil {
 		return nil, err
 	}
-	if m.Status != "ready" || !os.SameFile(m.dir, preview.dir) || m.Root != preview.Root {
+	if m.Status != preview.Status || !os.SameFile(m.dir, preview.dir) || m.Root != preview.Root {
 		return nil, errors.New("管理器或插件目录已变化，未覆盖现有文件，请重新检测")
 	}
 	root, err := os.OpenRoot(m.Root)
@@ -182,10 +201,24 @@ func installSlots(preview *managerInfo, id string) (*managerInfo, error) {
 			return nil, errors.New("插件文件校验失败")
 		}
 	}
-	if _, err := checked(root, slotPlugin); !os.IsNotExist(err) {
+	old := ""
+	if m.Status == "upgrade" {
+		if !priorPlugin(root) {
+			return nil, errors.New("旧插件已修改，取消升级")
+		}
+		old = "ZZZSlots-v1.1.0-backup-" + randomID(6)
+		if err := root.Rename(filepath.FromSlash(slotPlugin), old); err != nil {
+			return nil, err
+		}
+	} else if _, err := checked(root, slotPlugin); !os.IsNotExist(err) {
 		return nil, errors.New("插件目录已存在或不可写，未覆盖")
 	}
 	if err := root.Rename(tmp, filepath.FromSlash(slotPlugin)); err != nil {
+		if old != "" {
+			if e := root.Rename(old, filepath.FromSlash(slotPlugin)); e != nil {
+				return nil, fmt.Errorf("请从 %s 恢复旧插件 · %w", old, e)
+			}
+		}
 		return nil, err
 	}
 	return inspectManager(m.Root)

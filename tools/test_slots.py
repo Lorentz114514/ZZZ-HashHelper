@@ -1,10 +1,10 @@
-"""Isolated ZZZSlots tests. Run from the project root with python -m unittest tools.test_slots."""
-import hashlib
+"""Offline roster, classification, profile isolation and v1.1 compatibility."""
+import html
 import json
-import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
@@ -14,166 +14,164 @@ from plugins.ZZZSlots import main as slots
 
 class Manager:
     def __init__(self, folder):
-        self.refs = {f.name: slots.references(f.read_bytes()) for f in folder.iterdir() if f.is_file()}
+        self.refs = {f.name: slots.references(f.read_bytes()) for f in folder.iterdir()}
         self.live = {group: [] for group in self.refs}
+        self.live["未分类"] = []
 
     def get_object_list(self, category):
-        return slots.with_empty(self, lambda c: self.live[c].copy(), category)
+        return self.live.get(category, []).copy()
 
     def get_reference_object_list(self, category):
-        return self.refs[category]
+        return self.refs.get(category, []).copy()
 
     def get_reference_class_list(self):
         return list(self.refs)
 
     def get_class_list(self):
-        return self.get_reference_class_list()
+        return list(self.live)
 
     def get_object_sha_list(self, name):
         return [1] if any(name in row for row in self.live.values()) else []
 
+    def object_name_class_prediction(self, name):
+        return [g for g, refs in self.refs.items() if name in refs]
 
-class SlotTest(unittest.TestCase):
-    group = "代理人·成女"
 
+def page(*extra):
+    names = list(slots.PREVIOUS) + list(slots.INCLUDED) + list(extra)
+    body = "".join('<div class="role-name"><a href="/zzz/X">%s</a></div>' % html.escape(n) for n in names)
+    return ('未实装 <a>预告</a> 共收录已实装角色<big><span>%s</span></big>名' % len(names) + body).encode()
+
+
+class TestRoster(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
-        self.cat = self.root / "home/ZZZ 用户/classification"
+        self.cat = Path(tmp.name) / "home/绝区零(双击进入)/classification"
         self.cat.mkdir(parents=True)
+        self.group = "代理人·成女"
         self.config = self.cat / self.group
-        self.initial = "席德\r\n已有空位\r\n阿*".encode()
-        self.config.write_bytes(self.initial)
-        (self.cat / "其他").write_text("安比\n星见?\n*假日\n", encoding="utf-8")
+        self.before = "席德\r\n仪玄".encode()
+        self.config.write_bytes(self.before)
+        (self.cat / "代理人·少女").write_bytes("安比".encode())
         self.env = NS(directory=NS(classification=self.cat))
         self.enterContext(patch.dict(sys.modules, {"core": NS(userenv=self.env)}))
-        self.enterContext(patch.dict(os.environ, {"APPDATA": str(self.root / "AppData")}))
         self.manager = Manager(self.cat)
         self.manager.live[self.group] = ["席德"]
+        self.view = slots.Roster(self.manager, NS(update_classification_list=lambda: None,
+                                                 update_objects_list=lambda: None))
 
-    def open(self):
-        return slots.Slots(self.manager, self.group)
+    def test_no_custom_input_or_writes(self):
+        self.assertEqual(self.view.get_objects(self.group), ["席德", "挽昼"])
+        self.assertEqual(self.view.get_objects("代理人·少女"), ["知更鸟"])
+        self.assertEqual(self.view.prediction("挽昼"), [self.group])
+        self.assertIn("知更鸟", self.view.get_refs("代理人·少女"))
+        self.assertEqual(self.config.read_bytes(), self.before)
+        self.assertFalse((self.cat.parent / slots.STATE).exists())
+        self.manager.live["未分类"].extend(["挽昼", "其他"])
+        self.assertEqual(self.view.get_objects("未分类"), ["其他"])
+        self.assertEqual(self.manager.live["未分类"], ["挽昼", "其他"])
+        self.manager.live[self.group].append("挽昼")
+        self.assertEqual(self.view.get_objects(self.group).count("挽昼"), 1)
 
-    def reload(self):
-        self.manager = Manager(self.cat)
-        self.manager.live[self.group] = ["席德"]
-        slots._cache.clear()
+    def test_reference_and_fallback(self):
+        self.manager.refs["特殊"] = ["挽昼", "知更*"]
+        self.assertEqual(self.view.get_objects("特殊"), ["挽昼", "知更鸟"])
+        self.assertEqual(self.view.get_objects(self.group), ["席德"])
+        self.manager.refs.clear()
+        self.assertIn(slots.FALLBACK, self.view.get_classes())
+        self.assertIn("知更鸟", self.view.get_objects(slots.FALLBACK))
 
-    def test_create_hide_restore(self):
-        slot = self.open()
-        self.assertEqual(slot.prepare(["席德", "新代理人", "已有空位", "新代理人"]),
-                         (["新代理人", "已有空位"], ["新代理人"], ["席德"]))
-        slot.save(["新代理人", "已有空位", "席德"])
-        self.reload()
-        self.assertEqual(self.manager.get_object_list(self.group), ["席德", "新代理人", "已有空位"])
-        self.assertEqual(self.config.read_bytes(), self.initial + "\r\n新代理人\r\n".encode())
-        self.assertEqual(len(list(self.cat.iterdir())), 2)
-        self.assertEqual(next((self.cat.parent / slots.STATE).glob("*.bak")).read_bytes(), self.initial)
-        with self.assertRaises(ValueError):
-            self.open().prepare(["新代理人"])
-        self.open().undo()
-        self.reload()
-        self.assertEqual(self.config.read_bytes(), self.initial)
-        self.assertEqual(self.manager.get_object_list(self.group), ["席德"])
+    def test_non_zzz_user(self):
+        self.env.directory.classification = self.cat.parents[1] / "其他游戏/classification"
+        self.env.directory.classification.mkdir(parents=True)
+        self.manager.refs = {"角色": ["A"]}
+        self.assertEqual(self.view.current(), {})
+        with patch.object(slots, "fetch", side_effect=AssertionError):
+            self.view.poll()
+        self.assertIsNone(self.view.worker)
+        self.assertEqual(self.view.get_objects("角色"), [])
 
-    def test_latest_undo_leaves_previous_and_real(self):
-        self.open().save(["A"])
-        self.reload()
-        self.open().save(["B"])
-        self.reload()
-        self.open().undo()
-        self.reload()
-        self.assertEqual(self.manager.get_object_list(self.group), ["席德", "A"])
-        self.manager.live[self.group].append("A")
-        self.assertEqual(self.manager.get_object_list(self.group), ["席德", "A"])
+    def test_publication_gate(self):
+        self.assertEqual(slots.published(page()), list(slots.INCLUDED))
+        for data in (page("重复", "重复"), page("*"), page(".."), b"<html></html>",
+                     page().replace(b">64<", b">72<")):
+            with self.assertRaises(ValueError):
+                slots.published(data)
+        with patch.object(slots, "fetch", return_value=page("新代理人")), patch.object(
+                slots, "model_types", return_value={"预告": "成女", "新代理人": "成男"}):
+            self.assertEqual(slots.synchronize(slots.INCLUDED), dict(slots.INCLUDED, 新代理人="成男"))
 
-    def test_invalid_names_wildcards_duplicates(self):
-        for name in ["-?", "未分类", "../B", "*", "foo\nbar", "", "安比", "星见雅", "琪假日", "x"*81]:
-            with self.subTest(name=name), self.assertRaises(ValueError):
-                self.open().save([name])
-        self.assertEqual(slots.clean_list([" ABC ", "abc", "", "中文"]), ["ABC", "中文"])
+    def test_real_shape_online_and_cache(self):
+        responses = {
+            slots.WIKI: page("新代理人"),
+            slots.ENKA + "avatars.json": json.dumps({"1": {"Name": "Avatar_Female_Size02_New"}}).encode(),
+            slots.ENKA + "locs.json": json.dumps({"zh-cn": {"Avatar_Female_Size02_New": "新代理人"}}).encode()
+        }
+        with patch.object(slots, "fetch", side_effect=responses.__getitem__) as get:
+            self.view.poll()
+            self.view.worker.join()
+            self.view.poll()
+            self.view.poll()
+            self.assertEqual(get.call_count, 3)
+        self.assertIn("新代理人", self.view.get_objects("代理人·少女"))
+        self.assertIn("新代理人", slots.Roster(self.manager, None).current())
+        self.assertEqual(self.config.read_bytes(), self.before)
+        with patch.object(slots, "fetch", side_effect=OSError):
+            self.view.start()
+            self.view.worker.join()
+            self.view.poll()
+        self.assertIn("新代理人", self.view.current())
+
+    def test_model_unavailable_and_late_classification(self):
+        with patch.object(slots, "fetch", return_value=page("新增")), patch.object(
+                slots, "model_types", side_effect=OSError):
+            rows = slots.synchronize(slots.INCLUDED)
+        self.assertEqual(rows["新增"], "新实装")
+        with patch.object(slots, "fetch", return_value=page("新增")), patch.object(
+                slots, "model_types", return_value={"新增": "少女"}):
+            self.assertEqual(slots.synchronize(rows)["新增"], "少女")
+
+    def test_user_change_during_request(self):
+        with patch.object(slots, "fetch", return_value=page()):
+            self.view.start()
+            self.view.worker.join()
+        new = self.cat.parents[1] / "ZZZ2/classification"
+        new.mkdir(parents=True)
+        slots.store_roster(new, None, slots.INCLUDED, int(time.time()))
+        self.env.directory.classification = new
+        self.view.poll()
         self.assertFalse((self.cat.parent / slots.STATE).exists())
 
-    def test_reject_changed_metadata(self):
-        slot = self.open()
-        self.config.write_bytes(b"elsewhere")
-        with self.assertRaises(ValueError):
-            slot.save(["目标"])
-        self.assertEqual(self.config.read_bytes(), b"elsewhere")
-        self.reload()
-        self.open().save(["新角色"])
-        self.config.write_bytes(b"edit")
-        self.reload()
-        with self.assertRaises(ValueError):
-            self.open().undo()
-        self.assertEqual(self.config.read_bytes(), b"edit")
-
-    def test_user_isolation(self):
-        first = self.open()
-        second = self.root / "home/ZZZ 2/classification"
-        second.mkdir(parents=True)
-        (second / self.group).write_bytes(self.initial)
-        self.env.directory.classification = second
-        with self.assertRaises(ValueError):
-            first.save(["新角色"])
-        self.manager = Manager(second)
-        self.open().save(["仅在第二个用户"])
-        self.assertEqual(self.config.read_bytes(), self.initial)
-        self.assertFalse((self.cat.parent / slots.STATE).exists())
-
-    def test_rollback_if_record_fails(self):
-        slot = self.open()
-        replace = slots.replace
-
-        def fail(path, original, data):
-            if path == slot.path:
-                raise OSError("out of space")
-            replace(path, original, data)
-
-        with patch.object(slots, "replace", fail), self.assertRaises(OSError):
-            slot.save(["新角色"])
-        self.assertEqual(self.config.read_bytes(), self.initial)
-        self.assertFalse(Path(slot.path).exists())
-        self.assertFalse((Path(slot.root) / "writing.lock").exists())
-
-    def test_catalog_and_portrait_suggestions(self):
-        thumb = self.cat.parent / "thumbnail"
-        (thumb / "头像").mkdir(parents=True)
-        (thumb / "头像/本地代理人.png").touch()
-        (thumb / "头像/安比.png").touch()
-        (thumb / "头像/洛克茜.png").touch()
-        shared = self.root / "resources/thumbnail/ZZZ/头像"
-        shared.mkdir(parents=True)
-        (shared / "共享代理人.png").touch()
-        (thumb / "_redirection.ini").write_text(
-            "[*] ..\\..\\..\\resources\\thumbnail\\ZZZ\\头像\\*\n[*] ..\\other\\头像\\*", encoding="utf-8")
-        payload = json.dumps({"schema": 1, "agents": {
-            "NewAgent": [{"date": "2026-12-01"}], "Other": [{"deleted": True}],
-            "EllenCampus": [{"date": "2026-11-11"}]}}).encode()
-        key = hashlib.sha256(payload).hexdigest().encode()
-        cache = Path(os.environ["APPDATA"]) / "ZZZHashHelper/catalog-v1.json"
-        cache.parent.mkdir(parents=True)
-        cache.write_bytes(b'{"SHA256":"' + key + b'","Library":' + payload + b'}')
-        choices = [n for n, stamp, k in self.open().options()]
-        for name in ["NewAgent", "已有空位", "本地代理人", "共享代理人", "洛克茜"]:
-            self.assertEqual(choices.count(name), 1)
-        for name in ["安比", "席德", "Other", "EllenCampus", "星见雅"]:
-            self.assertNotIn(name, choices)
-        cache.write_bytes(cache.read_bytes().replace(b"NewAgent", b"Damage"))
-        self.assertNotIn("Damage", [n for n, _, _ in self.open().options()])
-
-    def test_state_link(self):
-        outside = self.root / "other"
+    def test_reject_linked_state(self):
+        outside = self.cat.parents[2] / "elsewhere"
         outside.mkdir()
         try:
             (self.cat.parent / slots.STATE).symlink_to(outside, target_is_directory=True)
         except OSError:
-            self.skipTest("no symlink creation privilege")
+            self.skipTest("symlink unavailable")
         with self.assertRaises(ValueError):
-            self.open().save(["角色"])
-        self.assertEqual(os.listdir(outside), [])
-        self.assertEqual(self.config.read_bytes(), self.initial)
+            slots.store_roster(self.cat, None, slots.INCLUDED, 1)
+        self.assertFalse(list(outside.iterdir()))
+        self.assertIn("挽昼", self.view.current())
+
+    def test_legacy_pins_and_protected_undo(self):
+        _, state, path = slots.location(str(self.cat), self.group)
+        Path(state).mkdir()
+        names = ["旧角色"]
+        last = dict(before=self.before.decode(), names=names, added=names, previous=[],
+                    checksum=slots.digest(self.before))
+        Path(path).write_text(json.dumps(dict(version=1, pins=names, category=self.group, last=last)))
+        self.config.write_bytes(slots.extend(self.before, names))
+        self.manager.refs[self.group].extend(names)
+        self.assertIn("旧角色", self.view.get_objects(self.group))
+        entry = slots.Legacy(self.manager, self.group, self.view.refs)
+        self.manager.live[self.group].append("旧角色")
+        with self.assertRaises(ValueError):
+            entry.undo()
+        self.manager.live[self.group].remove("旧角色")
+        entry.undo()
+        self.assertEqual(self.config.read_bytes(), self.before)
 
 
 if __name__ == "__main__":

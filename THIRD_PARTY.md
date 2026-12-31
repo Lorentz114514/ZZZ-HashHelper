@@ -24,4 +24,6 @@ ZZZ 哈希助手为独立的社区工具，与米哈游、HoYoverse、XXMI 及 Z
 
 - ZZZSlots 是本项目为 [numlinka/d3dxSkinManage](https://github.com/numlinka/d3dxSkinManage) 编写的独立 GPL-3.0 插件。使用管理器的插件入口、菜单、分类和对象列表接口。包中没有该管理器本体、其他作者的插件、游戏资源或头像。
 - 适配参考 [插件加载方式](https://github.com/numlinka/d3dxSkinManage/blob/36eb3fd7bfe7da0894a1e1a51893817006dba7f4/docs/help/tutorial-plugins.md)、[分类参照](https://github.com/numlinka/d3dxSkinManage/blob/36eb3fd7bfe7da0894a1e1a51893817006dba7f4/docs/help/tutorial-classify.md)、[对象列表](https://github.com/numlinka/d3dxSkinManage/blob/384846440ca7c33c2437b62198e4b1d20cac1158/src/module/_mods_manage.py) 及 [get_ZZZ_images 缩略图目录格式](https://github.com/numlinka/d3dxSkinManage/blob/36eb3fd7bfe7da0894a1e1a51893817006dba7f4/docs/resources/plugins/get_ZZZ_images.md)。
-- 候选名单 agents.json 按上述角色元数据和本项目的中文名称表整理。日期为资料首次记录或本项目补充资料的快照日期。界面截图使用 numlinka 的管理界面组件与虚构的测试数据，未包含用户文件或游戏内容。
+- 实装名单的事实核对来自 [BWIKI 角色图鉴](https://wiki.biligame.com/zzz/角色图鉴)、[挽昼](https://wiki.biligame.com/zzz/挽昼)、[知更鸟](https://wiki.biligame.com/zzz/知更鸟)。插件只读取已实装列表的角色名称，并检查总数。内置 3.4 的两个名称和过往名称，用于离线显示及排除旧角色。
+- 默认分类参考 [Enka Network 的绝区零数据](https://github.com/EnkaNetwork/API-docs/tree/master/store/zzz) 中的模型标签及简体中文名。模型标签与 D3dx 分类的映射为本项目的约定。程序包未附带该数据库、图鉴页面或图片。
+- 工作目录和停用缓存规则参考 numlinka 的 [用户环境定义](https://github.com/numlinka/d3dxSkinManage/blob/384846440ca7c33c2437b62198e4b1d20cac1158/src/core/userenv.py) 与 [模组管理代码](https://github.com/numlinka/d3dxSkinManage/blob/384846440ca7c33c2437b62198e4b1d20cac1158/src/module/_mods_manage.py)。界面截图来自隔离测试目录和模拟 Mod。

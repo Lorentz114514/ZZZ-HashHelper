@@ -147,15 +147,15 @@ func TestStaleConflictAndBackupTampering(t *testing.T) {
 	assertContents(t, a, fixedA)
 	assertContents(t, b, []byte("later edit"))
 	file(t, dir, "b.ini", fixedB)
-	file(t, dir, backupFile(batch.ID, 1), []byte("tampered"))
+	file(t, dir, backupName+"/"+batch.ID+"/000002.bak", []byte("tampered"))
 	if _, err = restore(dir, batch.ID); err == nil {
 		t.Fatal("corrupt file accepted")
 	}
 	assertContents(t, a, fixedA)
 	assertContents(t, b, fixedB)
 	orig := []byte(";unknown change\n" + example2)
-	file(t, dir, backupFile(batch.ID, 1), orig)
-	name := folder(batch.ID) + "/manifest.json"
+	file(t, dir, backupName+"/"+batch.ID+"/000002.bak", orig)
+	name := backupName + "/" + batch.ID + "/manifest.json"
 	var m manifest
 	if err := json.Unmarshal(read(t, filepath.Join(dir, name)), &m); err != nil {
 		t.Fatal(err)
@@ -196,7 +196,7 @@ func TestCrashResumeAndLock(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer root.Close()
-	f, e := begin(root, true)
+	f, e := begin(root, true, backupName)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -209,7 +209,7 @@ func TestCrashResumeAndLock(t *testing.T) {
 		t.Fatal(e)
 	}
 	// Simulate a loss of power after the first swap.
-	if err := os.Remove(filepath.Join(dir, folder(batch.ID), "APPLIED")); err != nil {
+	if err := os.Remove(filepath.Join(dir, backupName+"/"+batch.ID, "APPLIED")); err != nil {
 		t.Fatal(err)
 	}
 	file(t, dir, "b.ini", []byte(example2))
